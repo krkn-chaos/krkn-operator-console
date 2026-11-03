@@ -44,7 +44,7 @@ export function useNotifications() {
   );
 
   const showError = useCallback(
-    (title: string, message?: string, autoDismiss?: number) => {
+    (title: string, message?: string, autoDismiss: number = 0) => {
       return showNotification('danger', title, message, autoDismiss);
     },
     [showNotification]

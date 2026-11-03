@@ -55,6 +55,103 @@ describe('backupRestoreApi', () => {
         'Backup failed: no resources'
       );
     });
+
+    it('should trigger a download from an S3 presigned URL', async () => {
+      const downloadUrl = 'https://tgangise-bucket.s3.us-east-2.amazonaws.com/krkn-operator/backups/backup.tar.gz?X-Amz-Signature=test';
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        headers: new Headers({ 'Content-Type': 'application/json' }),
+        json: async () => ({ downloadUrl, filename: 'backup.tar.gz' }),
+      });
+
+      const anchor = document.createElement('a');
+      const clickSpy = vi.spyOn(anchor, 'click').mockImplementation(() => undefined);
+      vi.spyOn(document, 'createElement').mockReturnValue(anchor);
+      vi.spyOn(document.body, 'appendChild').mockImplementation((node) => node);
+      vi.spyOn(document.body, 'removeChild').mockImplementation((node) => node);
+
+      await backupRestoreApi.downloadBackup();
+
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(anchor.href).toBe(downloadUrl);
+      expect(anchor.download).toBe('backup.tar.gz');
+      expect(clickSpy).toHaveBeenCalledOnce();
+
+      vi.restoreAllMocks();
+    });
+
+    it('should normalize an archive filename before download', async () => {
+      const downloadUrl = 'https://storage.example.test/backup';
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        headers: new Headers({ 'Content-Type': 'application/json' }),
+        json: async () => ({ downloadUrl, filename: 'backup.tar' }),
+      });
+
+      const anchor = document.createElement('a');
+      vi.spyOn(anchor, 'click').mockImplementation(() => undefined);
+      vi.spyOn(document, 'createElement').mockReturnValue(anchor);
+      vi.spyOn(document.body, 'appendChild').mockImplementation((node) => node);
+      vi.spyOn(document.body, 'removeChild').mockImplementation((node) => node);
+
+      await backupRestoreApi.downloadBackup(undefined, true);
+
+      expect(anchor.download).toBe('backup.tar.gz');
+
+      vi.restoreAllMocks();
+    });
+
+    it('should reject an S3 response without a valid download URL', async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        headers: new Headers({ 'Content-Type': 'application/json' }),
+        json: async () => ({ filename: 'backup.tar.gz' }),
+      });
+
+      await expect(backupRestoreApi.downloadBackup()).rejects.toThrow(
+        'Backup response did not contain a valid download URL'
+      );
+    });
+
+    it('should send an HTTPS remote upload URL and return the remote reference', async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        headers: new Headers({ 'Content-Type': 'application/json' }),
+        json: async () => ({ remoteUrl: 'https://storage.example.test/backup.tar.gz', filename: 'backup.tar.gz' }),
+      });
+
+      await backupRestoreApi.downloadBackup(
+        'test-passphrase',
+        false,
+        'https://storage.example.test/backup.tar.gz?signature=test',
+      );
+
+      const headers = new Headers(mockFetch.mock.calls[0][1].headers);
+      expect(headers.get('X-Backup-Upload-URL')).toBe('https://storage.example.test/backup.tar.gz?signature=test');
+    });
+
+    it('should reject an unsafe remote upload URL before making a request', async () => {
+      await expect(backupRestoreApi.downloadBackup(undefined, true, 'http://storage.example.test/backup.tar.gz'))
+        .rejects.toThrow('HTTPS URL');
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it('should not silently download locally when remote upload is unsupported', async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        headers: new Headers({ 'Content-Type': 'application/gzip' }),
+        blob: async () => new Blob(['archive'], { type: 'application/gzip' }),
+      });
+
+      await expect(
+        backupRestoreApi.downloadBackup('test-passphrase', false, 'https://storage.example.test/backup.tar.gz'),
+      ).rejects.toThrow('Remote backup upload is not supported by the operator');
+    });
   });
 
   describe('uploadRestore', () => {
@@ -94,6 +191,33 @@ describe('backupRestoreApi', () => {
       await expect(backupRestoreApi.uploadRestore(file)).rejects.toThrow(
         'Backup file must be a .tar.gz archive'
       );
+    });
+
+    it('should start a restore from a remote HTTPS URL or S3 URI', async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 202,
+        json: async () => ({ jobId: 'restore-remote', status: 'in_progress' }),
+      });
+
+      const response = await backupRestoreApi.restoreFromURL(
+        ' s3://backup-bucket/krkn-operator/backups/backup.tar.gz ',
+        'secret-passphrase'
+      );
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.stringContaining('/api/v1/restore/url'),
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({ url: 's3://backup-bucket/krkn-operator/backups/backup.tar.gz' }),
+        })
+      );
+      const headers = new Headers(mockFetch.mock.calls[0][1].headers);
+      const decoded = new TextDecoder().decode(
+        Uint8Array.from(atob(headers.get('X-Backup-Passphrase')!), c => c.charCodeAt(0))
+      );
+      expect(decoded).toBe('secret-passphrase');
+      expect(response.jobId).toBe('restore-remote');
     });
   });
 
@@ -173,6 +297,39 @@ describe('backupRestoreApi', () => {
       const headers = new Headers(callArgs[1].headers);
       expect(headers.get('X-Backup-Allow-Unencrypted')).toBe('true');
       expect(headers.get('X-Backup-Passphrase')).toBeNull();
+
+      vi.restoreAllMocks();
+    });
+
+    it('should send explicit local storage controls and report a fallback', async () => {
+      const mockBlob = new Blob(['fake-archive'], { type: 'application/gzip' });
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        headers: new Headers({
+          'Content-Disposition': 'attachment; filename="krkn-backup.tar.gz.enc"',
+          'X-Backup-Storage': 'local-fallback',
+        }),
+        blob: async () => mockBlob,
+      });
+
+      const anchor = document.createElement('a');
+      vi.spyOn(anchor, 'click').mockImplementation(() => undefined);
+      vi.spyOn(document, 'createElement').mockReturnValue(anchor);
+      vi.spyOn(document.body, 'appendChild').mockImplementation((node) => node);
+      vi.spyOn(document.body, 'removeChild').mockImplementation((node) => node);
+
+      const result = await backupRestoreApi.downloadBackup(
+        'test-passphrase',
+        false,
+        undefined,
+        { preferLocal: true, allowLocalFallback: true },
+      );
+
+      const headers = new Headers(mockFetch.mock.calls[0][1].headers);
+      expect(headers.get('X-Backup-Prefer-Local')).toBe('true');
+      expect(headers.get('X-Backup-Allow-Local-Fallback')).toBe('true');
+      expect(result.storage).toBe('local-fallback');
 
       vi.restoreAllMocks();
     });
