@@ -106,20 +106,27 @@ describe('IdentityManagement', () => {
 
   it('does not send Keycloak group-reader credentials when the new provider is Dex', async () => {
     render(<IdentityManagement />);
-    await userEvent.click(screen.getByRole('button', { name: 'Add provider' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add provider' }));
     const dialog = screen.getByRole('dialog', { name: 'Add provider' });
-    await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Provider type' }), 'keycloak');
-    await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Group mapping method' }), 'native');
-    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Admin client ID' }), 'reader');
-    await userEvent.type(within(dialog).getByLabelText(/Admin client secret/), 'reader-secret');
-    await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Provider type' }), 'dex');
+    const setText = (name: string | RegExp, value: string) => fireEvent.change(
+      within(dialog).getByRole('textbox', { name }), { target: { value } },
+    );
+    const setSelect = (name: string, value: string) => fireEvent.change(
+      within(dialog).getByRole('combobox', { name }), { target: { value } },
+    );
 
-    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Provider ID' }), 'dex-local');
-    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Display name' }), 'Local Dex');
-    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Issuer URL' }), 'https://dex.example/dex');
-    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Client ID' }), 'krkn-console');
-    await userEvent.type(within(dialog).getByLabelText(/Client secret/), 'login-secret');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save provider' }));
+    setSelect('Provider type', 'keycloak');
+    setSelect('Group mapping method', 'native');
+    setText('Admin client ID', 'reader');
+    setText(/Admin client secret/, 'reader-secret');
+    setSelect('Provider type', 'dex');
+
+    setText('Provider ID', 'dex-local');
+    setText('Display name', 'Local Dex');
+    setText('Issuer URL', 'https://dex.example/dex');
+    setText('Client ID', 'krkn-console');
+    setText(/Client secret/, 'login-secret');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save provider' }));
 
     await waitFor(() => expect(mocks.createProvider).toHaveBeenCalledTimes(1));
     expect(mocks.createProvider.mock.calls[0][0]).not.toHaveProperty('adminClientId');
