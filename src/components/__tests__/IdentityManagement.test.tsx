@@ -150,7 +150,7 @@ describe('IdentityManagement', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Edit Corporate Keycloak' }));
     await userEvent.click(screen.getByRole('button', { name: 'Remove group directory credentials' }));
     await userEvent.click(within(screen.getByRole('dialog', { name: 'Remove group directory credentials?' })).getByRole('button', { name: 'Confirm' }));
-    await waitFor(() => expect(mocks.updateProvider).toHaveBeenCalledWith('corp-keycloak', { adminClientId: '', adminClientSecret: '' }));
+    await waitFor(() => expect(mocks.updateProvider).toHaveBeenCalledWith('corp-keycloak', { adminClientId: '', adminClientSecret: '', groupDiscoveryMode: 'manual' }));
   });
 
   it('requires the explicit remove action to clear stored group directory credentials', async () => {
