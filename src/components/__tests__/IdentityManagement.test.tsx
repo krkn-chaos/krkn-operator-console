@@ -109,7 +109,7 @@ describe('IdentityManagement', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add provider' }));
     const dialog = screen.getByRole('dialog', { name: 'Add provider' });
     const setText = (name: string | RegExp, value: string) => fireEvent.change(
-      within(dialog).getByRole('textbox', { name }), { target: { value } },
+      within(dialog).getByLabelText(name), { target: { value } },
     );
     const setSelect = (name: string, value: string) => fireEvent.change(
       within(dialog).getByRole('combobox', { name }), { target: { value } },
