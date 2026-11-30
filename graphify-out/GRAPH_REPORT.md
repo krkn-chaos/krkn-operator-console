@@ -1,7 +1,7 @@
 # Graph Report - krkn-operator-console-dex-worktree  (2026-11-30)
 
 ## Corpus Check
-- 413 files · ~330,702 words
+- 413 files · ~330,877 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 29 file(s) not represented in the graph (top: .css 16, (none) 7, .jsonl 2)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `b95cc9dc`
+- Built from commit: `27ab737b`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 

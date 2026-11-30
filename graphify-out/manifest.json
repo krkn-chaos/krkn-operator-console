@@ -522,9 +522,9 @@
     "semantic_hash": ""
   },
   "src/components/IdentityManagement.tsx": {
-    "mtime": 1796034989.8749075,
-    "seen": 1796034996.368932,
-    "ast_hash": "15ec3d49b85fb72d5e03733c3c39c17c",
+    "mtime": 1796037847.4970396,
+    "seen": 1796038242.315094,
+    "ast_hash": "4169665326a026ebc8490dae2330af39",
     "semantic_hash": ""
   },
   "src/components/JobDiagnosticAlert.tsx": {
@@ -1362,9 +1362,9 @@
     "semantic_hash": ""
   },
   "src/components/__tests__/IdentityManagement.test.tsx": {
-    "mtime": 1796031938.362428,
-    "seen": 1796034868.4832408,
-    "ast_hash": "3b1d8764d5276b56aace340f28d7bf1c",
+    "mtime": 1796037962.6648502,
+    "seen": 1796038242.3151748,
+    "ast_hash": "6058199cb4077e29a3b46d0746563780",
     "semantic_hash": ""
   },
   "src/components/__tests__/JobsList.test.tsx": {

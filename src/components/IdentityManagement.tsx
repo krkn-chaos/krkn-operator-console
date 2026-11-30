@@ -146,6 +146,10 @@ export function IdentityManagement() {
 
   useEffect(() => { void loadProviders(); }, [loadProviders]);
 
+  const selectedProviderConfig = providers.find(provider => provider.id === selectedProvider);
+  const selectedProviderType = selectedProviderConfig?.type;
+  const selectedGroupDiscoveryMode = selectedProviderConfig ? groupDiscoveryMode(selectedProviderConfig) : undefined;
+
   const loadGroups = useCallback(async (): Promise<boolean> => {
     try {
       const loaded = await groupsApi.listGroups();
@@ -162,8 +166,7 @@ export function IdentityManagement() {
 
   const loadDirectory = useCallback(async () => {
     const revision = ++directoryRevision.current;
-    const selected = providers.find(provider => provider.id === selectedProvider);
-    if (!selected || selected.type !== 'keycloak' || groupDiscoveryMode(selected) !== 'native') {
+    if (selectedProviderType !== 'keycloak' || selectedGroupDiscoveryMode !== 'native') {
       setRemoteGroups([]); setDirectoryHasMore(false); setDirectoryNextFirst(0); setDirectoryError(''); return;
     }
     setLoadingDirectory(true);
@@ -179,7 +182,7 @@ export function IdentityManagement() {
         setRemoteGroups([]); setDirectoryHasMore(false); setDirectoryError(failure(error));
       }
     } finally { if (revision === directoryRevision.current) setLoadingDirectory(false); }
-  }, [selectedProvider, groupSearch, providers]);
+  }, [selectedProvider, groupSearch, selectedProviderType, selectedGroupDiscoveryMode]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void loadDirectory(), groupSearch ? 300 : 0);
@@ -233,8 +236,7 @@ export function IdentityManagement() {
     .filter(mapping => mapping.provider === selectedProvider)
     .map(mapping => ({ localGroup, mapping })));
   const availableLocalGroups = mappingRemote ? groups.filter(localGroup => !hasMapping(localGroup, mappingRemote)) : [];
-  const selectedProviderConfig = providers.find(provider => provider.id === selectedProvider);
-  const usesNativeGroupExplorer = selectedProviderConfig?.type === 'keycloak' && groupDiscoveryMode(selectedProviderConfig) === 'native';
+  const usesNativeGroupExplorer = selectedProviderType === 'keycloak' && selectedGroupDiscoveryMode === 'native';
   const manualRemoteGroup: RemoteGroup | null = manualGroupClaimValue ? {
     provider: selectedProvider, group: manualGroupClaimValue, claimValue: manualGroupClaimValue,
     name: manualGroupClaimValue, path: manualGroupClaimValue,
@@ -317,8 +319,13 @@ export function IdentityManagement() {
           ...(adminClientSecret ? { adminClientSecret } : {}),
         });
       } else {
-        const { clearCACert: _clearCACert, ...providerInput } = providerForm;
-        await identityApi.createProvider({ ...providerInput, type: providerForm.type });
+        const { clearCACert: _clearCACert, adminClientId, adminClientSecret, ...providerInput } = providerForm;
+        const nativeKeycloakDirectory = providerForm.type === 'keycloak' && providerForm.groupDiscoveryMode === 'native';
+        await identityApi.createProvider({
+          ...providerInput,
+          type: providerForm.type,
+          ...(nativeKeycloakDirectory ? { adminClientId, adminClientSecret } : {}),
+        });
       }
       setProviderForm(null);
       await loadProviders();
@@ -661,7 +668,15 @@ export function IdentityManagement() {
           <FormGroup label="Provider type" isRequired fieldId="identity-type">
             <FormSelect id="identity-type" aria-label="Provider type" value={providerForm.type} isDisabled={!!editingProvider} isRequired onChange={(_, value) => {
               const type = value as ProviderForm['type'];
-              setProviderForm(current => current ? { ...current, type, ...(type === 'dex' ? { groupDiscoveryMode: 'manual' as const } : {}) } : null);
+              setProviderForm(current => current ? {
+                ...current,
+                type,
+                ...(type === 'dex' ? {
+                  groupDiscoveryMode: 'manual' as const,
+                  adminClientId: '',
+                  adminClientSecret: '',
+                } : {}),
+              } : null);
             }}>
               <FormSelectOption value="" label="Select provider type" isDisabled />
               <FormSelectOption value="keycloak" label="Keycloak" />
