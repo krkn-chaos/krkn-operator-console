@@ -109,6 +109,9 @@ describe('IdentityManagement', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add provider' }));
     const dialog = screen.getByRole('dialog', { name: 'Add provider' });
     const setText = (name: string | RegExp, value: string) => fireEvent.change(
+      within(dialog).getByRole('textbox', { name }), { target: { value } },
+    );
+    const setSecret = (name: RegExp, value: string) => fireEvent.change(
       within(dialog).getByLabelText(name), { target: { value } },
     );
     const setSelect = (name: string, value: string) => fireEvent.change(
@@ -118,14 +121,14 @@ describe('IdentityManagement', () => {
     setSelect('Provider type', 'keycloak');
     setSelect('Group mapping method', 'native');
     setText('Admin client ID', 'reader');
-    setText(/Admin client secret/, 'reader-secret');
+    setSecret(/Admin client secret/, 'reader-secret');
     setSelect('Provider type', 'dex');
 
     setText('Provider ID', 'dex-local');
     setText('Display name', 'Local Dex');
     setText('Issuer URL', 'https://dex.example/dex');
     setText('Client ID', 'krkn-console');
-    setText(/Client secret/, 'login-secret');
+    setSecret(/Client secret/, 'login-secret');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save provider' }));
 
     await waitFor(() => expect(mocks.createProvider).toHaveBeenCalledTimes(1));
