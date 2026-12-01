@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 import { StudioNodeEditorModal } from './StudioNodeEditorModal';
 import { useStudioContext } from './StudioContext';
 import { useScenariosFetch } from '../../hooks';
@@ -13,6 +14,7 @@ const scenarioConfigMockState = vi.hoisted(() => ({
 
 vi.mock('./StudioContext', () => ({ useStudioContext: vi.fn() }));
 vi.mock('../../hooks', () => ({ useScenariosFetch: vi.fn() }));
+vi.mock('../../hooks/useRole', () => ({ useRole: () => ({ isAdmin: true }) }));
 vi.mock('./WizardStepper', () => ({
   WizardStepper: ({
     steps,
@@ -133,12 +135,14 @@ function renderEditor(
   } as unknown as ReturnType<typeof useScenariosFetch>);
 
   render(
-    <StudioNodeEditorModal
-      isOpen
-      node={node}
-      onClose={vi.fn()}
-      onSave={onSave}
-    />,
+    <MemoryRouter>
+      <StudioNodeEditorModal
+        isOpen
+        node={node}
+        onClose={vi.fn()}
+        onSave={onSave}
+      />
+    </MemoryRouter>,
   );
 
   return onSave;

@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { ScenarioDetail } from './ScenarioDetail';
 import { AppContext } from '../context/AppContext';
 import { operatorApi } from '../services/operatorApi';
@@ -8,6 +9,9 @@ import { elasticsearchApi } from '../services/elasticsearchApi';
 import { cloudCredentialsApi } from '../services/cloudCredentialsApi';
 import { workspacesApi } from '../services/workspacesApi';
 import type { AppState } from '../types/api';
+
+const roleState = vi.hoisted(() => ({ isAdmin: true }));
+vi.mock('../hooks/useRole', () => ({ useRole: () => ({ isAdmin: roleState.isAdmin }) }));
 import type {
   ScenarioDetail as ScenarioDetailType,
   ScenarioGlobals,
@@ -137,9 +141,11 @@ describe('ScenarioDetail', () => {
     const fullState = { ...baseState, ...state };
 
     return render(
-      <AppContext.Provider value={{ state: fullState, dispatch: mockDispatch }}>
-        <ScenarioDetail scenarioName="pod-scenarios" registryConfig={registryConfig} />
-      </AppContext.Provider>
+      <MemoryRouter>
+        <AppContext.Provider value={{ state: fullState, dispatch: mockDispatch }}>
+          <ScenarioDetail scenarioName="pod-scenarios" registryConfig={registryConfig} />
+        </AppContext.Provider>
+      </MemoryRouter>
     );
   };
 
@@ -153,6 +159,7 @@ describe('ScenarioDetail', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    roleState.isAdmin = true;
     vi.mocked(operatorApi.getClusters).mockResolvedValue({
       status: 'ready',
       targetData: {
@@ -816,6 +823,29 @@ describe('ScenarioDetail', () => {
           expect.objectContaining({ workspace: undefined, rollbackEnabled: false }),
         );
       });
+    });
+
+    it('links to the settings workspaces tab when rollback is enabled without a workspace', async () => {
+      const user = userEvent.setup();
+      renderWithContext({ scenarioFormValues: { NAMESPACE: 'default' } });
+
+      await user.click(screen.getByRole('checkbox', { name: 'Enable rollback' }));
+
+      const link = screen.getByRole('link', { name: /Settings/ });
+      expect(link).toHaveAttribute('href', '/app?page=settings&tab=workspaces');
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    });
+
+    it('shows no settings link for non-admins enabling rollback without a workspace', async () => {
+      roleState.isAdmin = false;
+      const user = userEvent.setup();
+      renderWithContext({ scenarioFormValues: { NAMESPACE: 'default' } });
+
+      await user.click(screen.getByRole('checkbox', { name: 'Enable rollback' }));
+
+      expect(screen.getByText(/Ask an administrator to create a workspace/)).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: /Settings/ })).not.toBeInTheDocument();
     });
 
     it('runs without rollback when workspace discovery fails before preview', async () => {

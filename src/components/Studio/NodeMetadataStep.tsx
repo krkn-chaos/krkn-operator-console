@@ -20,6 +20,7 @@ import {
 } from '@patternfly/react-core';
 import { ExclamationCircleIcon } from '@patternfly/react-icons';
 import { FileSelector } from '../FileSelector';
+import { RollbackWorkspaceWarning } from '../RollbackWorkspaceWarning';
 import { WorkspaceSelector } from '../WorkspaceSelector';
 import type { FileReference, WorkspaceSelection } from '../../types/api';
 
@@ -127,7 +128,7 @@ export function NodeMetadataStep({
       <div style={{ marginTop: '1.5rem', marginBottom: '1rem' }}>
         <Switch id="node-rollback-enabled" label="Enable rollback" isChecked={rollbackEnabled} onChange={(_event, checked) => onRollbackEnabledChange?.(checked)} />
         <WorkspaceSelector id="node-workspace" value={workspace} onChange={(selected) => onWorkspaceChange?.(selected)} />
-        {rollbackEnabled && !workspace && <Alert variant="warning" title="Select a workspace to enable rollback" isInline />}
+        <RollbackWorkspaceWarning rollbackEnabled={rollbackEnabled} workspace={workspace} />
         {rollbackEnabled && (
           <Alert variant="info" title="Why retries are disabled" isInline>
             A retry can change the cluster again and leave another set of rollback files. With rollback enabled, each target runs once so rollback uses the files from a single attempt.

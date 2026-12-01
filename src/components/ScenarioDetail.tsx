@@ -22,6 +22,7 @@ import { useAppContext } from '../context/AppContext';
 import { DynamicFormBuilder } from './DynamicFormBuilder';
 import { ClusterConflictWarning } from './ClusterConflictWarning';
 import { FileSelector } from './FileSelector';
+import { RollbackWorkspaceWarning } from './RollbackWorkspaceWarning';
 import { WorkspaceSelector } from './WorkspaceSelector';
 import { workspacesApi } from '../services/workspacesApi';
 import { ScenarioParameterSections } from './ScenarioParameterSections';
@@ -1073,7 +1074,7 @@ export function ScenarioDetail({ scenarioName, registryConfig }: ScenarioDetailP
             <CardBody>
               <Switch id="scenario-rollback-enabled" label="Enable rollback" isChecked={rollbackEnabled} onChange={(_event, checked) => setRollbackEnabled(checked)} />
               <WorkspaceSelector id="scenario-workspace" value={workspace} onChange={setWorkspace} />
-              {rollbackEnabled && !workspace && <Alert variant="warning" title="Select a workspace to enable rollback" isInline />}
+              <RollbackWorkspaceWarning rollbackEnabled={rollbackEnabled} workspace={workspace} />
               {rollbackEnabled && (
                 <Alert variant="info" title="Why retries are disabled" isInline>
                   A retry can change the cluster again and leave another set of rollback files. With rollback enabled, each target runs once so rollback uses the files from a single attempt.
