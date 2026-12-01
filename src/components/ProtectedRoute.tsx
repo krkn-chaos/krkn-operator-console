@@ -34,9 +34,10 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
     );
   }
 
-  // Redirect to login if not authenticated
+  // Redirect to login if not authenticated. Preserve the search string so
+  // deep links like /app?page=settings&tab=workspaces survive sign-in.
   if (!state.isAuthenticated) {
-    return <Navigate to={`/login?returnUrl=${encodeURIComponent(location.pathname)}`} replace />;
+    return <Navigate to={`/login?returnUrl=${encodeURIComponent(location.pathname + location.search)}`} replace />;
   }
 
   if (state.user?.provider && state.user.groups?.length === 0) {

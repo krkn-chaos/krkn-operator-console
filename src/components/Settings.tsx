@@ -25,6 +25,7 @@ import {
   Bullseye,
 } from '@patternfly/react-core';
 import { RegistryIcon } from '@patternfly/react-icons';
+import { useSearchParams } from 'react-router-dom';
 import { useAppContext } from '../context/AppContext';
 import { useProviderConfigPoller } from '../hooks/useProviderConfigPoller';
 import { useNotifications } from '../hooks/useNotifications';
@@ -41,11 +42,38 @@ import { BackupRestoreCard } from './BackupRestoreCard';
 import { SignatureVerificationSettings } from './SignatureVerificationSettings';
 import { VisualizeInstallCard } from './VisualizeInstallCard';
 
+// Deep-linkable tab names for /app?page=settings&tab=<name>, so other
+// surfaces (e.g. the rollback workspace warning) can link straight to a tab.
+const SETTINGS_TAB_KEYS: Record<string, string | number> = {
+  'cluster-targets': 0,
+  'users-groups': 1,
+  'private-registries': 2,
+  'provider-configuration': 3,
+  elasticsearch: 4,
+  'cloud-credentials': 5,
+  workspaces: 6,
+  'krkn-visualize': 7,
+  'backup-restore': 8,
+};
+
+// Tabs rendered only for admins; a non-admin opening ?tab=<name> for one of
+// these falls back to the first tab instead of selecting a missing tab.
+const ADMIN_ONLY_TAB_KEYS = new Set<string | number>([0, 2, 3, 4, 5, 6, 7, 8]);
+
 export function Settings() {
   const { state, dispatch } = useAppContext();
   const { showSuccess, showError } = useNotifications();
   const { isAdmin } = useRole();
-  const [activeTabKey, setActiveTabKey] = useState<string | number>(0);
+  const [searchParams] = useSearchParams();
+  const [activeTabKey, setActiveTabKey] = useState<string | number>(() => {
+    // Users & Groups (1) is the only tab non-admins can open.
+    const fallback = isAdmin ? 0 : 1;
+    const requested = SETTINGS_TAB_KEYS[searchParams.get('tab') ?? ''] ?? fallback;
+    if (!isAdmin && ADMIN_ONLY_TAB_KEYS.has(requested)) {
+      return fallback;
+    }
+    return requested;
+  });
   const [isLoadingProviders, setIsLoadingProviders] = useState(false);
   const [expandedAccordionItems, setExpandedAccordionItems] = useState<string[]>([]);
   const [togglingProvider, setTogglingProvider] = useState<string | null>(null);
