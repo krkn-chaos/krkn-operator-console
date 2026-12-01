@@ -171,4 +171,74 @@ describe('DynamicFormBuilderWithTracking', () => {
       expect(touched.MY_VAR).toBe(true);
     });
   });
+
+  describe('managed-file fields', () => {
+    const fileField = {
+      name: 'alerts-path',
+      variable: 'ALERTS_PATH',
+      short_description: 'Alerts path',
+      description: 'Alert profile to use',
+      type: 'file',
+      required: false,
+      default: 'config/alerts.yaml',
+      mount_path: '/home/krkn/alerts.yaml',
+    } as ScenarioField;
+
+    const sharedFiles = {
+      files: [{ fileId: 'alerts-file', fileName: 'my-alerts.yaml', availableToAll: true }],
+      loading: false,
+      error: null,
+    };
+
+    function renderFileBuilder(
+      values: ScenarioFormValues,
+      onChange: (values: ScenarioFormValues, touchedFields: TouchedFields) => void,
+    ) {
+      return render(
+        <DynamicFormBuilderWithTracking
+          fields={[fileField]}
+          values={values}
+          touchedFields={defaultTouched}
+          onChange={onChange}
+          sharedFiles={sharedFiles}
+        />,
+      );
+    }
+
+    it('renders the shared managed-file dropdown', () => {
+      renderFileBuilder({}, vi.fn());
+
+      expect(screen.getByText('Use default (config/alerts.yaml)')).toBeInTheDocument();
+      expect(screen.getByText('/home/krkn/alerts.yaml')).toBeInTheDocument();
+    });
+
+    it('records a selection in the form values and marks the field touched', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      renderFileBuilder({}, onChange);
+
+      await user.click(screen.getByText('Use default (config/alerts.yaml)'));
+      await user.click(await screen.findByText('my-alerts.yaml'));
+
+      const lastCall = onChange.mock.calls[onChange.mock.calls.length - 1];
+      const [values, touched] = lastCall as [ScenarioFormValues, TouchedFields];
+      expect(values.ALERTS_PATH).toBe('alerts-file');
+      expect(touched.ALERTS_PATH).toBe(true);
+    });
+
+    it('drops the key when "Use default" is chosen after a selection', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      renderFileBuilder({ ALERTS_PATH: 'alerts-file' }, onChange);
+
+      const toggle = await screen.findByText('my-alerts.yaml');
+      await user.click(toggle);
+      await user.click(await screen.findByText('Use default (config/alerts.yaml)'));
+
+      const lastCall = onChange.mock.calls[onChange.mock.calls.length - 1];
+      const [values, touched] = lastCall as [ScenarioFormValues, TouchedFields];
+      expect('ALERTS_PATH' in values).toBe(false);
+      expect(touched.ALERTS_PATH).toBe(true);
+    });
+  });
 });

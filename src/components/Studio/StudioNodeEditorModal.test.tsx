@@ -96,7 +96,6 @@ vi.mock('./ScenarioConfigStep', () => ({
     return null;
   },
 }));
-vi.mock('../FileSelector', () => ({ FileSelector: () => null }));
 
 const configuredNode = (weight?: number, registryType: 'public' | 'private' = 'public', registryName = ''): StudioNode => ({
   nodeId: 'node-one',

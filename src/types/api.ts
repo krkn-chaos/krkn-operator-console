@@ -139,6 +139,8 @@ export interface RerunIntent {
   cloudCredentialRef?: string;
   /** Visible category assignments restored from the run configuration. */
   categories?: string[];
+  /** Managed files the original run mounted, restored as field selections. */
+  fileReferences?: FileReference[];
 }
 
 export interface JobConfigResponse {
@@ -159,6 +161,8 @@ export interface JobConfigResponse {
   cloudCredentialRef?: string;
   /** Categories visible to the current user and restored for replay. */
   categories?: string[];
+  /** Managed files the original run mounted (present when the run used any). */
+  fileReferences?: FileReference[];
 }
 
 export type SignatureStatus = 'signed' | 'unsigned' | 'untrusted' | 'unknown';
@@ -1209,6 +1213,15 @@ export interface UnifiedJobsResponse {
 export type StudioNodeStatus = 'unconfigured' | 'configured';
 
 /**
+ * Managed-file selections recorded on a studio node: the schema variable of
+ * each selected `file` field maps to the selected fileId and the mount path
+ * the operator mounts it at.
+ */
+export interface StudioNodeFileMounts {
+  [variable: string]: { fileId: string; mountPath: string };
+}
+
+/**
  * StudioNode - Represents a scenario node in the studio canvas
  */
 export interface StudioNode {
@@ -1239,6 +1252,8 @@ export interface StudioNode {
     rollbackEnabled?: boolean;
     /** Volume mounts (mock dropdown for now) */
     volumes?: { [key: string]: string };
+    /** Managed-file selections, keyed by the field variable they mount for. */
+    fileMounts?: StudioNodeFileMounts;
     /** File mounts (mock dropdown for now) */
     files?: string[];
     /** Positive multiplier for this scenario's resiliency score contribution */

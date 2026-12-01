@@ -62,12 +62,26 @@ export function buildGraph(workflow: StudioWorkflow): { [nodeId: string]: GraphS
       const env: { [key: string]: string } = {};
       if (node.config.scenarioFormValues) {
         Object.entries(node.config.scenarioFormValues).forEach(([key, value]) => {
+          // "Use default" removes the key; never stringify undefined into env.
+          if (value === undefined || value === null) return;
           env[key] = String(value);
         });
       }
       if (node.config.globalFormValues) {
         Object.entries(node.config.globalFormValues).forEach(([key, value]) => {
+          if (value === undefined || value === null) return;
           env[key] = String(value);
+        });
+      }
+
+      // Managed-file selections must not reach the operator as bare fileIds:
+      // each one becomes env[variable] = mountPath (the path the scenario
+      // reads) plus a volumes[fileId] = mountPath entry (the mount itself).
+      const volumes: { [fileId: string]: string } = { ...node.config.volumes };
+      if (node.config.fileMounts) {
+        Object.entries(node.config.fileMounts).forEach(([variable, mount]) => {
+          env[variable] = mount.mountPath;
+          volumes[mount.fileId] = mount.mountPath;
         });
       }
 
@@ -88,7 +102,7 @@ export function buildGraph(workflow: StudioWorkflow): { [nodeId: string]: GraphS
             : {}),
         },
         env,
-        volumes: node.config.volumes,
+        volumes: Object.keys(volumes).length > 0 ? volumes : undefined,
         workspace: node.config.workspace,
         rollbackEnabled: node.config.rollbackEnabled,
         depends_on: incomingEdge?.source,

@@ -914,47 +914,6 @@ describe('ScenarioDetail', () => {
       ));
     });
 
-    it('preserves the declared mount path for a touched global file parameter', async () => {
-      const user = userEvent.setup();
-      const resiliencyFile = new File(['slo: {}'], 'resiliency.yaml', { type: 'application/yaml' });
-      const globalFileMountPath = '/home/krkn/resiliency-file.yaml';
-      vi.mocked(operatorApi.runScenario).mockResolvedValueOnce(mockCreateResponse);
-      vi.mocked(operatorApi.getScenarioRunStatus).mockResolvedValueOnce(mockStatusResponse);
-      vi.mocked(operatorApi.getActiveRuns).mockResolvedValueOnce(mockActiveRuns);
-
-      renderWithContext({
-        scenarioFormValues: { NAMESPACE: 'default' },
-        scenarioGlobals: {
-          ...mockScenarioGlobals,
-          fields: [{
-            name: 'resiliency-file',
-            variable: 'RESILIENCY_FILE',
-            short_description: 'Resiliency score metrics file',
-            description: 'SLO definitions for resiliency scoring',
-            type: 'file',
-            mount_path: globalFileMountPath,
-          }],
-        },
-        globalFormValues: { RESILIENCY_FILE: resiliencyFile },
-        globalTouchedFields: { RESILIENCY_FILE: true },
-      });
-
-      await user.click(screen.getByRole('button', { name: /Preview Configuration/i }));
-      await user.click(screen.getByRole('button', { name: /Run Scenarios/i }));
-
-      await waitFor(() => {
-        expect(operatorApi.runScenario).toHaveBeenCalledWith(
-          expect.objectContaining({
-            files: [{
-              name: 'resiliency.yaml',
-              content: expect.any(String),
-              mountPath: globalFileMountPath,
-            }],
-          }),
-        );
-      });
-    });
-
     it('allows a scenario without required parameters to preview and run', async () => {
       const user = userEvent.setup();
       const scenarioWithoutRequiredFields: ScenarioDetailType = {
@@ -1289,28 +1248,6 @@ describe('ScenarioDetail', () => {
 
       expect(operatorApi.runScenario).not.toHaveBeenCalled();
       expect(screen.getAllByText(/Use lowercase letters only/i).length).toBeGreaterThan(0);
-    });
-
-    it('should block Enter while a managed file input is pending', async () => {
-      const user = userEvent.setup();
-      vi.mocked(operatorApi.getAvailableFiles).mockResolvedValue({
-        files: [
-          { fileId: 'file-1', fileName: 'metrics.yaml', description: 'Metrics config', availableToAll: true },
-        ],
-      });
-
-      renderWithContext({ scenarioFormValues: { NAMESPACE: 'default' } });
-
-      await waitFor(() => expect(operatorApi.getAvailableFiles).toHaveBeenCalled());
-      await user.click(await screen.findByText('Select a file'));
-      await user.click(await screen.findByText('metrics.yaml'));
-
-      const namespaceInput = screen.getByRole('textbox', { name: /Target namespace/i });
-      await user.click(namespaceInput);
-      await user.keyboard('{Enter}');
-
-      expect(operatorApi.runScenario).not.toHaveBeenCalled();
-      expect(screen.getByText('Pending file not added')).toBeInTheDocument();
     });
 
     it('should build correct scenario run request with public registry', async () => {
@@ -1798,51 +1735,51 @@ describe('ScenarioDetail', () => {
       clusterRuns: {},
     };
 
-    it('should include fileReferences in run request when files are added', async () => {
+    it('should resolve a managed file field to a mount-path env and file reference', async () => {
       const user = userEvent.setup();
 
       vi.mocked(operatorApi.getAvailableFiles).mockResolvedValue({
         files: [
-          { fileId: 'file-1', fileName: 'metrics.yaml', description: 'Metrics config', availableToAll: true },
+          { fileId: 'alerts-file', fileName: 'my-alerts.yaml', description: 'Alerts', availableToAll: true },
         ],
       });
       vi.mocked(operatorApi.runScenario).mockResolvedValueOnce(mockCreateResponse);
       vi.mocked(operatorApi.getScenarioRunStatus).mockResolvedValueOnce(mockStatusResponse);
       vi.mocked(operatorApi.getActiveRuns).mockResolvedValueOnce(mockActiveRuns);
 
+      const managedGlobals: ScenarioGlobals = {
+        name: 'globals',
+        title: 'Global Parameters',
+        description: 'Common parameters',
+        fields: [
+          {
+            name: 'alerts-path',
+            variable: 'ALERTS_PATH',
+            short_description: 'Alerts path',
+            description: 'Alerts profile',
+            type: 'file',
+            default: 'config/alerts.yaml',
+            mount_path: '/home/krkn/alerts.yaml',
+            required: false,
+          },
+        ],
+      };
+
       renderWithContext({
         scenarioFormValues: { NAMESPACE: 'default' },
+        scenarioGlobals: managedGlobals,
+        globalFormValues: { ALERTS_PATH: 'alerts-file' },
+        globalTouchedFields: { ALERTS_PATH: true },
       });
 
-      // Wait for FileSelector to load available files
-      await waitFor(() => {
-        expect(operatorApi.getAvailableFiles).toHaveBeenCalled();
-      });
-
-      // Open the file select dropdown and choose a file
-      const fileToggle = await screen.findByText('Select a file');
-      await user.click(fileToggle);
-      const fileOption = await screen.findByText('metrics.yaml');
-      await user.click(fileOption);
-
-      // Type mount path
-      const mountInput = screen.getByPlaceholderText('/path/to/mount/file.yaml');
-      await user.type(mountInput, '/etc/krkn/metrics.yaml');
-
-      // Click Add
-      await user.click(screen.getByRole('button', { name: /Add/i }));
-
-      // Preview
       await user.click(screen.getByRole('button', { name: /Preview Configuration/i }));
-      expect(screen.getByText('Configuration Preview')).toBeInTheDocument();
-
-      // Run
       await user.click(screen.getByRole('button', { name: /Run Scenarios/i }));
 
       await waitFor(() => {
         expect(operatorApi.runScenario).toHaveBeenCalledWith(
           expect.objectContaining({
-            fileReferences: [{ fileId: 'file-1', mountPath: '/etc/krkn/metrics.yaml' }],
+            environment: expect.objectContaining({ ALERTS_PATH: '/home/krkn/alerts.yaml' }),
+            fileReferences: [{ fileId: 'alerts-file', mountPath: '/home/krkn/alerts.yaml' }],
           })
         );
       });
@@ -1869,120 +1806,6 @@ describe('ScenarioDetail', () => {
           })
         );
       });
-    });
-  });
-
-  describe('Pending File Warning Modal', () => {
-    it('should show modal when preview clicked with pending file input', async () => {
-      const user = userEvent.setup();
-
-      vi.mocked(operatorApi.getAvailableFiles).mockResolvedValue({
-        files: [
-          { fileId: 'file-1', fileName: 'metrics.yaml', description: 'Metrics config', availableToAll: true },
-        ],
-      });
-
-      renderWithContext({
-        scenarioFormValues: { NAMESPACE: 'default' },
-      });
-
-      await waitFor(() => {
-        expect(operatorApi.getAvailableFiles).toHaveBeenCalled();
-      });
-
-      // Select a file but do NOT click Add
-      const fileToggle = await screen.findByText('Select a file');
-      await user.click(fileToggle);
-      const fileOption = await screen.findByText('metrics.yaml');
-      await user.click(fileOption);
-
-      // Click Preview — modal should appear
-      await user.click(screen.getByRole('button', { name: /Preview Configuration/i }));
-
-      expect(screen.getByText('Pending file not added')).toBeInTheDocument();
-      expect(screen.getByText(/haven't clicked/)).toBeInTheDocument();
-    });
-
-    it('should show modal when only mount path is typed without selecting a file', async () => {
-      const user = userEvent.setup();
-
-      renderWithContext({
-        scenarioFormValues: { NAMESPACE: 'default' },
-      });
-
-      // Type only mount path, no file selected
-      const mountInput = screen.getByPlaceholderText('/path/to/mount/file.yaml');
-      await user.type(mountInput, '/etc/krkn/config.yaml');
-
-      // Click Preview — modal should appear
-      await user.click(screen.getByRole('button', { name: /Preview Configuration/i }));
-
-      expect(screen.getByText('Pending file not added')).toBeInTheDocument();
-    });
-
-    it('should return to form when "Go back" is clicked', async () => {
-      const user = userEvent.setup();
-
-      vi.mocked(operatorApi.getAvailableFiles).mockResolvedValue({
-        files: [
-          { fileId: 'file-1', fileName: 'metrics.yaml', description: 'Metrics config', availableToAll: true },
-        ],
-      });
-
-      renderWithContext({
-        scenarioFormValues: { NAMESPACE: 'default' },
-      });
-
-      await waitFor(() => {
-        expect(operatorApi.getAvailableFiles).toHaveBeenCalled();
-      });
-
-      const fileToggle = await screen.findByText('Select a file');
-      await user.click(fileToggle);
-      await user.click(await screen.findByText('metrics.yaml'));
-
-      await user.click(screen.getByRole('button', { name: /Preview Configuration/i }));
-      expect(screen.getByText('Pending file not added')).toBeInTheDocument();
-
-      // Click "Go back"
-      await user.click(screen.getByRole('button', { name: /Go back/i }));
-
-      // Modal should close, preview should NOT appear
-      expect(screen.queryByText('Pending file not added')).not.toBeInTheDocument();
-      expect(screen.queryByText('Configuration Preview')).not.toBeInTheDocument();
-      expect(screen.getByText('Required Parameters')).toBeInTheDocument();
-    });
-
-    it('should proceed to preview when "Continue without adding" is clicked', async () => {
-      const user = userEvent.setup();
-
-      vi.mocked(operatorApi.getAvailableFiles).mockResolvedValue({
-        files: [
-          { fileId: 'file-1', fileName: 'metrics.yaml', description: 'Metrics config', availableToAll: true },
-        ],
-      });
-
-      renderWithContext({
-        scenarioFormValues: { NAMESPACE: 'default' },
-      });
-
-      await waitFor(() => {
-        expect(operatorApi.getAvailableFiles).toHaveBeenCalled();
-      });
-
-      const fileToggle = await screen.findByText('Select a file');
-      await user.click(fileToggle);
-      await user.click(await screen.findByText('metrics.yaml'));
-
-      await user.click(screen.getByRole('button', { name: /Preview Configuration/i }));
-      expect(screen.getByText('Pending file not added')).toBeInTheDocument();
-
-      // Click "Continue without adding"
-      await user.click(screen.getByRole('button', { name: /Continue without adding/i }));
-
-      // Should proceed to preview
-      expect(screen.queryByText('Pending file not added')).not.toBeInTheDocument();
-      expect(screen.getByText('Configuration Preview')).toBeInTheDocument();
     });
   });
 

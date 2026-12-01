@@ -65,6 +65,20 @@ export function getFieldPreviewDisplayValue(
   return String(value);
 }
 
+/**
+ * Resolves a managed-file selection (a fileId) to its human-readable file name
+ * for configuration previews. Falls back to the raw value when unavailable.
+ */
+export function getManagedFileDisplayValue(
+  value: unknown,
+  availableFiles: ReadonlyArray<{ fileId: string; fileName: string }>
+): unknown {
+  if (typeof value !== 'string' || value === '') {
+    return value;
+  }
+  return availableFiles.find((file) => file.fileId === value)?.fileName ?? value;
+}
+
 /** Placeholder for disabled inputs whose values are injected server-side. */
 export function getInjectedFieldPlaceholder(
   fieldVariable: string,

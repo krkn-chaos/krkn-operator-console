@@ -12,6 +12,7 @@ import {
   FormSelectOption,
 } from '@patternfly/react-core';
 import { DynamicFormBuilder } from './DynamicFormBuilder';
+import type { SharedFileCatalog } from './ManagedFileField';
 import { DynamicFormBuilderWithTracking } from './DynamicFormBuilderWithTracking';
 import type { ScenarioField, ScenarioFormValues, TouchedFields, ElasticsearchConfig, CloudCredential } from '../types/api';
 import { getCloudDisabledFields, filterFieldsByCloudType } from '../utils/cloudProviderUtils';
@@ -43,6 +44,8 @@ interface ScenarioParameterSectionsProps {
   appliedCloudCredName: string;
   /** CLOUD_TYPE used to hide other providers' optional credential fields */
   activeCloudType?: string;
+  /** Shared managed-file catalog so dropdowns and submission see one list. */
+  sharedFiles?: SharedFileCatalog;
 }
 
 export function ScenarioParameterSections({
@@ -70,6 +73,7 @@ export function ScenarioParameterSections({
   onSelectCloudCredential,
   appliedCloudCredName,
   activeCloudType,
+  sharedFiles,
 }: ScenarioParameterSectionsProps) {
   const cloudDisabledFields = getCloudDisabledFields(appliedCloudCredName);
   const esDisabledFields = appliedEsConfigName ? ['ES_PASSWORD'] : [];
@@ -149,6 +153,7 @@ export function ScenarioParameterSections({
                   values={formValues}
                   onChange={onFormChange}
                   disabledFields={cloudDisabledFields}
+                  sharedFiles={sharedFiles}
                 />
               ) : (
                 <div style={{ padding: '1rem', textAlign: 'center', color: 'var(--pf-v5-global--Color--200)' }}>
@@ -220,6 +225,7 @@ export function ScenarioParameterSections({
                     touchedFields={globalTouchedFields}
                     onChange={onGlobalFormChange}
                     disabledFields={disabledFields}
+                    sharedFiles={sharedFiles}
                   />
                 </CardBody>
               </Card>
@@ -234,6 +240,7 @@ export function ScenarioParameterSections({
                     touchedFields={globalTouchedFields}
                     onChange={onGlobalFormChange}
                     disabledFields={disabledFields}
+                    sharedFiles={sharedFiles}
                   />
                 </CardBody>
               </Card>
