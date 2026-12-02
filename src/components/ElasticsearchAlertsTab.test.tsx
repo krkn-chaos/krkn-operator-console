@@ -65,7 +65,7 @@ function renderAlerts() {
 describe('ElasticsearchAlertsTab', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(elasticsearchApi.queryAlerts).mockResolvedValue(result);
+    vi.mocked(elasticsearchApi.queryAlerts).mockReset().mockResolvedValue(result);
   });
 
   it('queries and renders formatted alert rows', async () => {
@@ -134,6 +134,85 @@ describe('ElasticsearchAlertsTab', () => {
 
     await user.click(screen.getByRole('button', { name: 'Clear all filters' }));
     expect(await screen.findByText('NodeFilesystemAlmostFull')).toBeInTheDocument();
+  });
+
+  it('refreshes server-sorted results after removing and clearing filters', async () => {
+    const user = userEvent.setup();
+    const sortedResult = (alertname: string, severity: string, phase: string): QueryAlertsResponse => ({
+      documents: [{
+        id: alertname,
+        source: { run_uuid: `run-${alertname}`, severity, phase, alertname },
+      }],
+      total: 1,
+      sortBy: 'uuid',
+      sortOrder: 'asc',
+    });
+    vi.mocked(elasticsearchApi.queryAlerts).mockReset()
+      .mockResolvedValueOnce(result)
+      .mockResolvedValueOnce(sortedResult('BothFiltersTop', 'critical', 'during'))
+      .mockResolvedValueOnce(sortedResult('RemainingFilterTop', 'critical', 'post'))
+      .mockResolvedValueOnce(sortedResult('UnfilteredTop', 'warning', 'pre'));
+    renderAlerts();
+    await user.click(screen.getByRole('button', { name: 'Query Alerts' }));
+    await screen.findByText('KubeAPIServerLatencyHigh');
+
+    await user.selectOptions(screen.getByLabelText('Filter category'), 'severity');
+    await user.selectOptions(screen.getByLabelText('Filter values'), 'critical');
+    await user.click(screen.getByRole('button', { name: 'Add filter' }));
+    await user.selectOptions(screen.getByLabelText('Filter category'), 'phase');
+    await user.selectOptions(screen.getByLabelText('Filter values'), 'during');
+    await user.click(screen.getByRole('button', { name: 'Add filter' }));
+    await user.click(screen.getByRole('button', { name: 'Sort by UUID' }));
+    await screen.findByText('BothFiltersTop');
+
+    await user.click(screen.getByRole('button', { name: /Close Phase.*during/ }));
+    await waitFor(() => expect(elasticsearchApi.queryAlerts).toHaveBeenLastCalledWith(
+      'prod-es', 50, '2026-09-20', '2026-09-29',
+      { sortBy: 'uuid', sortOrder: 'asc' },
+      [{ key: 'severity', value: 'critical' }],
+    ));
+    expect(await screen.findByText('RemainingFilterTop')).toBeInTheDocument();
+    expect(screen.queryByText('BothFiltersTop')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Clear all filters' }));
+    await waitFor(() => expect(elasticsearchApi.queryAlerts).toHaveBeenLastCalledWith(
+      'prod-es', 50, '2026-09-20', '2026-09-29',
+      { sortBy: 'uuid', sortOrder: 'asc' },
+    ));
+    expect(await screen.findByText('UnfilteredTop')).toBeInTheDocument();
+    expect(screen.queryByText('RemainingFilterTop')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sort UUID descending' })).toBeInTheDocument();
+    expect(elasticsearchApi.queryAlerts).toHaveBeenCalledTimes(4);
+  });
+
+  it('hides stale rows if refreshing after filter removal fails', async () => {
+    const user = userEvent.setup();
+    vi.mocked(elasticsearchApi.queryAlerts).mockReset()
+      .mockResolvedValueOnce(result)
+      .mockResolvedValueOnce({
+        documents: [{
+          id: 'sorted-alert',
+          source: { run_uuid: 'sorted-alert', phase: 'during', alertname: 'SortedServerResult' },
+        }],
+        total: 1,
+        sortBy: 'uuid',
+        sortOrder: 'asc',
+      })
+      .mockRejectedValueOnce(new Error('server unavailable'));
+    renderAlerts();
+    await user.click(screen.getByRole('button', { name: 'Query Alerts' }));
+    await screen.findByText('KubeAPIServerLatencyHigh');
+    await user.selectOptions(screen.getByLabelText('Filter category'), 'phase');
+    await user.selectOptions(screen.getByLabelText('Filter values'), 'during');
+    await user.click(screen.getByRole('button', { name: 'Add filter' }));
+    await user.click(screen.getByRole('button', { name: 'Sort by UUID' }));
+    await screen.findByText('SortedServerResult');
+
+    await user.click(screen.getByRole('button', { name: /Close Phase.*during/ }));
+    await waitFor(() => expect(showError).toHaveBeenCalledWith('Query failed', 'server unavailable'));
+    expect(screen.queryByText('SortedServerResult')).not.toBeInTheDocument();
+    expect(screen.queryByText('KubeAPIServerLatencyHigh')).not.toBeInTheDocument();
+    expect(screen.getByText('Run a query to view alerts.')).toBeInTheDocument();
   });
 
   it('server-sorts by severity', async () => {

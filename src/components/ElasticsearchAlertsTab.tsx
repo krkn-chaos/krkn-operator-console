@@ -196,7 +196,7 @@ export function ElasticsearchAlertsTab({
     setDraftFilter({ key: '', value: '' });
   }, [selectedConfig, startDate, endDate, size]);
 
-  const runQuery = async (sort?: AlertSortOptions, preserveFilters = false) => {
+  const runQuery = async (sort?: AlertSortOptions, filtersOverride?: AlertFieldFilter[]) => {
     if (!selectedConfig) {
       showError('No config selected', 'Please select an Elasticsearch config to query');
       return;
@@ -213,6 +213,7 @@ export function ElasticsearchAlertsTab({
     const requestId = latestRequestId.current + 1;
     latestRequestId.current = requestId;
     const requestConfig = selectedConfig;
+    const requestFilters = filtersOverride ?? filters;
     try {
       const args = [
         selectedConfig,
@@ -221,21 +222,21 @@ export function ElasticsearchAlertsTab({
         endDate || undefined,
       ] as const;
       const result = sort
-        ? filters.length > 0
-          ? await elasticsearchApi.queryAlerts(...args, sort, filters)
+        ? requestFilters.length > 0
+          ? await elasticsearchApi.queryAlerts(...args, sort, requestFilters)
           : await elasticsearchApi.queryAlerts(...args, sort)
         : await elasticsearchApi.queryAlerts(...args);
       if (latestRequestId.current !== requestId || selectedConfig !== requestConfig) return;
-      if (sort && filters.length > 0) {
+      if (sort && requestFilters.length > 0) {
         setFilteredSortResult({
-          filters: filters.map(filter => ({ ...filter })),
+          filters: requestFilters.map(filter => ({ ...filter })),
           documents: result.documents || [],
         });
       } else {
         setDocuments(result.documents || []);
         setFilteredSortResult(null);
       }
-      if (!preserveFilters) {
+      if (!sort) {
         setFilters([]);
         setDraftFilter({ key: '', value: '' });
       }
@@ -251,6 +252,7 @@ export function ElasticsearchAlertsTab({
       setHasQueried(true);
     } catch (error) {
       if (latestRequestId.current !== requestId || selectedConfig !== requestConfig) return;
+      if (filtersOverride !== undefined) setHasQueried(false);
       showError('Query failed', error instanceof Error ? error.message : 'Could not query Elasticsearch alerts');
     } finally {
       if (latestRequestId.current === requestId) setQuerying(false);
@@ -264,7 +266,7 @@ export function ElasticsearchAlertsTab({
       sortBy: column,
       sortOrder: ascending ? 'asc' : 'desc',
     };
-    void runQuery(sort, true);
+    void runQuery(sort);
   };
 
   const sortableHeader = (label: string, column: AlertSortColumn) => {
@@ -285,6 +287,16 @@ export function ElasticsearchAlertsTab({
     setFilteredSortResult(null);
     setServerSortActive(false);
     setDraftFilter({ key: '', value: '' });
+  };
+
+  const removeFilters = (nextFilters: AlertFieldFilter[]) => {
+    setFilters(nextFilters);
+    setFilteredSortResult(null);
+    setServerSortActive(false);
+    setPage(1);
+    if (hasQueried) {
+      void runQuery({ sortBy: sortColumn, sortOrder: sortAscending ? 'asc' : 'desc' }, nextFilters);
+    }
   };
 
   if (configs.length === 0) {
@@ -340,11 +352,7 @@ export function ElasticsearchAlertsTab({
             <FlexItem key={`${filter.key}-${index}`}>
               <Label
                 color="blue"
-                onClose={() => {
-                  setFilters(current => current.filter((_, filterIndex) => filterIndex !== index));
-                  setFilteredSortResult(null);
-                  setServerSortActive(false);
-                }}
+                onClose={() => removeFilters(filters.filter((_, filterIndex) => filterIndex !== index))}
               >
                 {label}: {filter.value || '(any)'}
               </Label>
@@ -353,11 +361,7 @@ export function ElasticsearchAlertsTab({
         })}
         {filters.length > 0 && (
           <FlexItem>
-            <Button variant="link" isInline onClick={() => {
-              setFilters([]);
-              setFilteredSortResult(null);
-              setServerSortActive(false);
-            }}>
+            <Button variant="link" isInline onClick={() => removeFilters([])}>
               Clear all filters
             </Button>
           </FlexItem>
