@@ -4,12 +4,12 @@ import userEvent from '@testing-library/user-event';
 import { IdentityManagement } from '../IdentityManagement';
 
 const mocks = vi.hoisted(() => ({
-  providers: vi.fn(), groups: vi.fn(), users: vi.fn(), blocks: vi.fn(), updateProvider: vi.fn(), deleteProvider: vi.fn(), updateGroup: vi.fn(), listGroups: vi.fn(),
+  providers: vi.fn(), groups: vi.fn(), users: vi.fn(), blocks: vi.fn(), createProvider: vi.fn(), updateProvider: vi.fn(), deleteProvider: vi.fn(), updateGroup: vi.fn(), listGroups: vi.fn(),
   showError: vi.fn(), showSuccess: vi.fn(),
 }));
 
 vi.mock('../../services/identityApi', () => ({ identityApi: {
-  providers: mocks.providers, groups: mocks.groups, users: mocks.users, blocks: mocks.blocks, updateProvider: mocks.updateProvider,
+  providers: mocks.providers, groups: mocks.groups, users: mocks.users, blocks: mocks.blocks, createProvider: mocks.createProvider, updateProvider: mocks.updateProvider,
   deleteProvider: mocks.deleteProvider,
 } }));
 vi.mock('../../services/groupsApi', () => ({ groupsApi: {
@@ -20,12 +20,13 @@ vi.mock('../../hooks', () => ({ useNotifications: () => ({ showError: mocks.show
 describe('IdentityManagement', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.providers.mockResolvedValue([{ id: 'corp-keycloak', type: 'keycloak', displayName: 'Corporate Keycloak', issuer: 'https://id.test/realms/corp', clientId: 'login', redirectUrl: 'https://console.test/api/v1/auth/oidc/corp-keycloak/callback', enabled: true, source: 'secret', hasClientSecret: true, hasAdminClientSecret: true }]);
+    mocks.providers.mockResolvedValue([{ id: 'corp-keycloak', type: 'keycloak', groupDiscoveryMode: 'native', displayName: 'Corporate Keycloak', issuer: 'https://id.test/realms/corp', clientId: 'login', redirectUrl: 'https://console.test/api/v1/auth/oidc/corp-keycloak/callback', adminClientId: 'group-reader', enabled: true, source: 'secret', hasClientSecret: true, hasAdminClientSecret: true }]);
     mocks.groups.mockResolvedValue({ groups: [{ provider: 'corp-keycloak', id: 'remote-1', name: 'Ops', path: '/Ops', claimValue: '/Ops' }], nextFirst: 1, hasMore: false });
     mocks.listGroups.mockResolvedValue([{ id: 'user', name: 'User', clusterPermissions: {}, externalGroups: [] }]);
     mocks.users.mockResolvedValue({ users: [], total: 0, page: 1, limit: 10 });
     mocks.blocks.mockResolvedValue([]);
     mocks.updateGroup.mockResolvedValue({ name: 'User' });
+    mocks.createProvider.mockResolvedValue({ id: 'dex-local' });
     mocks.updateProvider.mockResolvedValue({});
     mocks.deleteProvider.mockResolvedValue(undefined);
   });
@@ -67,7 +68,7 @@ describe('IdentityManagement', () => {
     await userEvent.click(screen.getByRole('tab', { name: 'Group mapping' }));
     expect(await screen.findByRole('button', { name: 'Remove mapping /Ops from User' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Remove mapping /Engineering from Operators' })).toBeInTheDocument();
-    expect(screen.getAllByText('Provider group ID: not supplied (matched by path)')).toHaveLength(2);
+    expect(screen.getAllByText('Provider group ID: not supplied (matched by exact claim value)')).toHaveLength(2);
     expect(screen.queryByRole('combobox', { name: 'Local group' })).not.toBeInTheDocument();
   });
 
@@ -101,6 +102,41 @@ describe('IdentityManagement', () => {
 
     await userEvent.selectOptions(within(screen.getByRole('dialog', { name: 'Add provider' })).getByRole('combobox'), 'keycloak');
     expect(screen.getByRole('textbox', { name: 'Issuer URL' })).toBeInTheDocument();
+  });
+
+  it('does not send Keycloak group-reader credentials when the new provider is Dex', async () => {
+    render(<IdentityManagement />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add provider' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add provider' });
+    const setText = (name: string | RegExp, value: string) => fireEvent.change(
+      within(dialog).getByRole('textbox', { name }), { target: { value } },
+    );
+    const setSecret = (name: RegExp, value: string) => fireEvent.change(
+      within(dialog).getByLabelText(name), { target: { value } },
+    );
+    const setSelect = (name: string, value: string) => fireEvent.change(
+      within(dialog).getByRole('combobox', { name }), { target: { value } },
+    );
+
+    setSelect('Provider type', 'keycloak');
+    setSelect('Group mapping method', 'native');
+    setText('Admin client ID', 'reader');
+    setSecret(/Admin client secret/, 'reader-secret');
+    setSelect('Provider type', 'dex');
+
+    setText('Provider ID', 'dex-local');
+    setText('Display name', 'Local Dex');
+    setText('Issuer URL', 'https://dex.example/dex');
+    setText('Client ID', 'krkn-console');
+    setSecret(/Client secret/, 'login-secret');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save provider' }));
+
+    await waitFor(() => expect(mocks.createProvider).toHaveBeenCalledTimes(1));
+    expect(mocks.createProvider.mock.calls[0][0]).not.toHaveProperty('adminClientId');
+    expect(mocks.createProvider.mock.calls[0][0]).not.toHaveProperty('adminClientSecret');
+    expect(mocks.createProvider.mock.calls[0][0]).toEqual(expect.objectContaining({
+      type: 'dex', id: 'dex-local', groupDiscoveryMode: 'manual',
+    }));
   });
 
   it('states whether TLS verification is skipped', async () => {
@@ -150,14 +186,15 @@ describe('IdentityManagement', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Edit Corporate Keycloak' }));
     await userEvent.click(screen.getByRole('button', { name: 'Remove group directory credentials' }));
     await userEvent.click(within(screen.getByRole('dialog', { name: 'Remove group directory credentials?' })).getByRole('button', { name: 'Confirm' }));
-    await waitFor(() => expect(mocks.updateProvider).toHaveBeenCalledWith('corp-keycloak', { adminClientId: '', adminClientSecret: '' }));
+    await waitFor(() => expect(mocks.updateProvider).toHaveBeenCalledWith('corp-keycloak', { adminClientId: '', adminClientSecret: '', groupDiscoveryMode: 'manual' }));
   });
 
   it('requires the explicit remove action to clear stored group directory credentials', async () => {
     render(<IdentityManagement />);
     await waitFor(() => expect(mocks.providers).toHaveBeenCalled());
     await userEvent.click(screen.getByRole('button', { name: 'Edit Corporate Keycloak' }));
-    await userEvent.clear(screen.getByLabelText('Admin client ID'));
+    expect(screen.getByRole('combobox', { name: 'Group mapping method' })).toHaveValue('native');
+    await userEvent.clear(screen.getByLabelText(/Admin client ID/));
     await userEvent.click(screen.getByRole('button', { name: 'Save provider' }));
 
     await waitFor(() => expect(mocks.showError).toHaveBeenCalled());

@@ -24,6 +24,33 @@
   min-height: var(--pf-v5-global--spacer--2xl);
 }
 
+.identity-management__manual-entry-help {
+  margin: 0 0 var(--pf-v5-global--spacer--md);
+  color: var(--pf-v5-global--Color--200);
+  font-size: var(--pf-v5-global--FontSize--sm);
+}
+
+.identity-management__manual-entry-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--pf-v5-global--spacer--md);
+  align-items: end;
+}
+
+.identity-management__manual-entry-form .pf-v5-c-form__group {
+  margin-bottom: 0;
+}
+
+@media (max-width: 576px) {
+  .identity-management__manual-entry-form {
+    grid-template-columns: 1fr;
+  }
+
+  .identity-management__manual-entry-form > button {
+    width: 100%;
+  }
+}
+
 .identity-management__mapping-direction {
   display: flex;
   align-items: center;

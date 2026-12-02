@@ -35,7 +35,7 @@ type PendingIdentityAction = {
 };
 
 const emptyProvider: ProviderForm = {
-  id: '', type: '', displayName: '', issuer: '', clientId: '',
+  id: '', type: '', groupDiscoveryMode: 'manual', displayName: '', issuer: '', clientId: '',
   clientSecret: '', redirectUrl: '', adminClientId: '', adminClientSecret: '',
   caCert: '', skipTLSVerify: false, clearCACert: false, enabled: false,
 };
@@ -59,6 +59,12 @@ function validCallbackURL(raw: string, providerId: string): boolean {
 function hasMapping(localGroup: GroupDetails, remoteGroup: RemoteGroup): boolean {
   return (localGroup.externalGroups ?? []).some(mapping =>
     mapping.provider === remoteGroup.provider && mapping.group === remoteGroup.claimValue);
+}
+
+function groupDiscoveryMode(provider: IdentityProvider): 'manual' | 'native' {
+  // Older operator versions did not return the mode. Preserve their Keycloak
+  // service-account explorer behavior until the operator is upgraded.
+  return provider.groupDiscoveryMode ?? (provider.type === 'keycloak' && provider.hasAdminClientSecret ? 'native' : 'manual');
 }
 
 function NoProviderState({ body, onView }: { body: string; onView: () => void }) {
@@ -100,6 +106,7 @@ export function IdentityManagement() {
   const [groupsLoadError, setGroupsLoadError] = useState('');
   const [mappingRemote, setMappingRemote] = useState<RemoteGroup | null>(null);
   const [mappingLocalGroupId, setMappingLocalGroupId] = useState('');
+  const [manualGroupClaimValue, setManualGroupClaimValue] = useState('');
   const [remoteGroups, setRemoteGroups] = useState<RemoteGroup[]>([]);
   const [groupSearch, setGroupSearch] = useState('');
   const [directoryError, setDirectoryError] = useState('');
@@ -139,6 +146,10 @@ export function IdentityManagement() {
 
   useEffect(() => { void loadProviders(); }, [loadProviders]);
 
+  const selectedProviderConfig = providers.find(provider => provider.id === selectedProvider);
+  const selectedProviderType = selectedProviderConfig?.type;
+  const selectedGroupDiscoveryMode = selectedProviderConfig ? groupDiscoveryMode(selectedProviderConfig) : undefined;
+
   const loadGroups = useCallback(async (): Promise<boolean> => {
     try {
       const loaded = await groupsApi.listGroups();
@@ -155,7 +166,9 @@ export function IdentityManagement() {
 
   const loadDirectory = useCallback(async () => {
     const revision = ++directoryRevision.current;
-    if (!selectedProvider) { setRemoteGroups([]); setDirectoryHasMore(false); setDirectoryNextFirst(0); return; }
+    if (selectedProviderType !== 'keycloak' || selectedGroupDiscoveryMode !== 'native') {
+      setRemoteGroups([]); setDirectoryHasMore(false); setDirectoryNextFirst(0); setDirectoryError(''); return;
+    }
     setLoadingDirectory(true);
     try {
       const page = await identityApi.groups(selectedProvider, groupSearch);
@@ -169,7 +182,7 @@ export function IdentityManagement() {
         setRemoteGroups([]); setDirectoryHasMore(false); setDirectoryError(failure(error));
       }
     } finally { if (revision === directoryRevision.current) setLoadingDirectory(false); }
-  }, [selectedProvider, groupSearch]);
+  }, [selectedProvider, groupSearch, selectedProviderType, selectedGroupDiscoveryMode]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void loadDirectory(), groupSearch ? 300 : 0);
@@ -223,6 +236,13 @@ export function IdentityManagement() {
     .filter(mapping => mapping.provider === selectedProvider)
     .map(mapping => ({ localGroup, mapping })));
   const availableLocalGroups = mappingRemote ? groups.filter(localGroup => !hasMapping(localGroup, mappingRemote)) : [];
+  const usesNativeGroupExplorer = selectedProviderType === 'keycloak' && selectedGroupDiscoveryMode === 'native';
+  const manualRemoteGroup: RemoteGroup | null = manualGroupClaimValue ? {
+    provider: selectedProvider, group: manualGroupClaimValue, claimValue: manualGroupClaimValue,
+    name: manualGroupClaimValue, path: manualGroupClaimValue,
+  } : null;
+  const manualMappingDisabled = !manualGroupClaimValue.trim() || savingMapping || deletingProviderId !== null
+    || (!!manualRemoteGroup && groups.every(localGroup => hasMapping(localGroup, manualRemoteGroup)));
   const blockPage = usePagination(blocks, { initialPerPage: 10 });
 
   async function saveMapping(localGroup: GroupDetails, next: ExternalGroupMapping[]): Promise<boolean> {
@@ -252,11 +272,13 @@ export function IdentityManagement() {
     if (!localGroup) return;
     if (hasMapping(localGroup, mappingRemote)) return;
     const next = [...(localGroup.externalGroups ?? []), {
-      provider: mappingRemote.provider, group: mappingRemote.claimValue, groupId: mappingRemote.id,
+      provider: mappingRemote.provider, group: mappingRemote.claimValue,
+      ...(mappingRemote.id ? { groupId: mappingRemote.id } : {}),
     }];
     if (await saveMapping(localGroup, next)) {
       setMappingRemote(null);
       setMappingLocalGroupId('');
+      if (!mappingRemote.id) setManualGroupClaimValue('');
     }
   }
 
@@ -268,7 +290,7 @@ export function IdentityManagement() {
   function openEdit(provider: IdentityProvider) {
     setEditingProvider(provider);
     setProviderForm({
-      id: provider.id, type: 'keycloak', displayName: provider.displayName,
+      id: provider.id, type: provider.type, groupDiscoveryMode: groupDiscoveryMode(provider), displayName: provider.displayName,
       issuer: provider.issuer, clientId: provider.clientId, redirectUrl: provider.redirectUrl,
       adminClientId: provider.adminClientId ?? '', clientSecret: '', adminClientSecret: '',
       caCert: '', clearCACert: false, skipTLSVerify: provider.skipTLSVerify ?? false, enabled: provider.enabled,
@@ -285,20 +307,25 @@ export function IdentityManagement() {
     setSavingProvider(true);
     try {
       if (editingProvider) {
-        const { displayName, clientId, clientSecret, redirectUrl, adminClientId, adminClientSecret, enabled, caCert, clearCACert, skipTLSVerify } = providerForm;
-        if (!adminClientId && editingProvider.hasAdminClientSecret) {
+        const { displayName, clientId, clientSecret, redirectUrl, adminClientId, adminClientSecret, groupDiscoveryMode, enabled, caCert, clearCACert, skipTLSVerify } = providerForm;
+        if (groupDiscoveryMode === 'native' && !adminClientId && editingProvider.hasAdminClientSecret) {
           throw new Error('Use Remove group directory credentials to clear the existing service client.');
         }
         await identityApi.updateProvider(editingProvider.id, {
-          displayName, clientId, redirectUrl, adminClientId, enabled,
+          displayName, clientId, redirectUrl, adminClientId, groupDiscoveryMode, enabled,
           skipTLSVerify,
           ...(clearCACert ? { caCert: '' } : caCert?.trim() ? { caCert: caCert.trim() } : {}),
           ...(clientSecret ? { clientSecret } : {}),
           ...(adminClientSecret ? { adminClientSecret } : {}),
         });
       } else {
-        const { clearCACert: _clearCACert, ...providerInput } = providerForm;
-        await identityApi.createProvider({ ...providerInput, type: providerForm.type });
+        const { clearCACert: _clearCACert, adminClientId, adminClientSecret, ...providerInput } = providerForm;
+        const nativeKeycloakDirectory = providerForm.type === 'keycloak' && providerForm.groupDiscoveryMode === 'native';
+        await identityApi.createProvider({
+          ...providerInput,
+          type: providerForm.type,
+          ...(nativeKeycloakDirectory ? { adminClientId, adminClientSecret } : {}),
+        });
       }
       setProviderForm(null);
       await loadProviders();
@@ -400,7 +427,7 @@ export function IdentityManagement() {
                   <Tbody>{providers.map(provider => (
                     <Tr key={provider.id}>
                       <Td><strong>{provider.displayName}</strong><div className="identity-management__meta">{provider.id}</div></Td>
-                      <Td>{provider.type === 'keycloak' ? 'Keycloak' : provider.type}</Td>
+                      <Td>{provider.type === 'keycloak' ? 'Keycloak' : provider.type === 'dex' ? 'Dex' : provider.type}</Td>
                       <Td className="identity-management__issuer">{provider.issuer}</Td>
                       <Td><Switch id={`provider-${provider.id}`} label="Enabled" labelOff="Disabled" isChecked={provider.enabled} isDisabled={provider.source === 'environment' || updatingProviders.includes(provider.id)} onChange={(_, value) => void toggleProvider(provider, value)} /></Td>
                       <Td>
@@ -438,12 +465,12 @@ export function IdentityManagement() {
                 <NoProviderState body="Group mapping becomes available after you configure an identity provider." onView={() => setActiveSection(0)} />
               ) : <>
                 <p className="identity-management__lead">
-                  Map full remote group paths to local groups. The provider ID keeps identically named groups separate.
+                  Map exact remote OIDC group claim values to local groups. The provider ID keeps identically named groups separate.
                 </p>
                 <Grid hasGutter className="identity-management__filters">
                   <GridItem span={12} md={6}>
                     <FormGroup label="Authentication provider" fieldId="identity-provider-select">
-                      <FormSelect id="identity-provider-select" value={selectedProvider} onChange={(_, value) => { setSelectedProvider(value); setMappingRemote(null); }}>
+                      <FormSelect id="identity-provider-select" value={selectedProvider} onChange={(_, value) => { setSelectedProvider(value); setMappingRemote(null); setManualGroupClaimValue(''); }}>
                         {providers.map(provider => <FormSelectOption key={provider.id} value={provider.id} label={`${provider.displayName} (${provider.id})`} />)}
                       </FormSelect>
                     </FormGroup>
@@ -457,26 +484,45 @@ export function IdentityManagement() {
                   </EmptyState>
                 ) : (
                   <Grid hasGutter>
-                    <GridItem span={12} lg={6}>
+                    <GridItem span={12} lg={5}>
                       <Card className="identity-management__card" isFlat>
-                        <CardTitle>Browse remote groups</CardTitle>
+                        <CardTitle>{usesNativeGroupExplorer ? 'Browse remote groups' : 'Add a remote group'}</CardTitle>
                         <CardBody>
-                          <SearchInput aria-label="Search remote groups" placeholder="Search remote groups" value={groupSearch} onChange={(_, value) => setGroupSearch(value)} onClear={() => setGroupSearch('')} />
-                          {loadingDirectory ? <Spinner /> : directoryError ? (
+                          {usesNativeGroupExplorer ? <>
+                            <p className="identity-management__meta">Browse groups using the configured Keycloak service account.</p>
+                            <SearchInput aria-label="Search remote groups" placeholder="Search remote groups" value={groupSearch} onChange={(_, value) => setGroupSearch(value)} onClear={() => setGroupSearch('')} />
+                          </> : <>
+                            <p className="identity-management__manual-entry-help">
+                              Enter the exact value from the OIDC <code>groups</code> claim. You can map it to more than one local group.
+                            </p>
+                            <Form className="identity-management__manual-entry-form" onSubmit={event => {
+                              event.preventDefault();
+                              if (manualRemoteGroup && !manualMappingDisabled) openMapping(manualRemoteGroup);
+                            }}>
+                              <FormGroup label="Remote group claim value" isRequired fieldId="identity-manual-group-claim">
+                                <TextInput id="identity-manual-group-claim" value={manualGroupClaimValue} placeholder="e.g. krkn-ops"
+                                  isRequired onChange={(_, value) => setManualGroupClaimValue(value)} />
+                              </FormGroup>
+                              <Button variant="primary" type="submit" isDisabled={manualMappingDisabled}>
+                                Choose local group
+                              </Button>
+                            </Form>
+                          </>}
+                          {usesNativeGroupExplorer && loadingDirectory ? <Spinner /> : usesNativeGroupExplorer && directoryError ? (
                             <Alert variant="danger" title="Could not list remote groups" isInline actionLinks={<Button variant="link" onClick={() => void loadDirectory()}>Retry</Button>}>
                               {directoryError}
                             </Alert>
-                          ) : remoteGroups.length === 0 ? (
+                          ) : usesNativeGroupExplorer && remoteGroups.length === 0 ? (
                             <EmptyState>
                               <EmptyStateIcon icon={UsersIcon} />
                               <Title headingLevel="h4" size="md">No remote groups found</Title>
                               <EmptyStateBody>Try another search or check the provider's group reader credentials.</EmptyStateBody>
                             </EmptyState>
-                          ) : (
+                          ) : usesNativeGroupExplorer ? (
                             <Table aria-label="Remote groups" variant="compact" className="identity-management__table">
                               <Thead><Tr><Th>Path</Th><Th>Remote ID</Th><Th>Action</Th></Tr></Thead>
                               <Tbody>{remoteGroups.map(group => (
-                                <Tr key={group.id}>
+                                <Tr key={group.id ?? group.claimValue}>
                                   <Td>{group.path}</Td><Td>{group.id}</Td>
                                   <Td><Button variant="secondary" isDisabled={savingMapping || deletingProviderId !== null || group.provider !== selectedProvider || groups.every(localGroup => hasMapping(localGroup, group))} onClick={() => openMapping(group)}>
                                     Map
@@ -484,12 +530,12 @@ export function IdentityManagement() {
                                 </Tr>
                               ))}</Tbody>
                             </Table>
-                          )}
-                          {directoryHasMore && !loadingDirectory && <Button variant="link" onClick={() => void loadMoreRemoteGroups()}>Load more groups</Button>}
+                          ) : null}
+                          {usesNativeGroupExplorer && directoryHasMore && !loadingDirectory && <Button variant="link" onClick={() => void loadMoreRemoteGroups()}>Load more groups</Button>}
                         </CardBody>
                       </Card>
                     </GridItem>
-                    <GridItem span={12} lg={1} className="identity-management__mapping-direction">
+                    <GridItem span={12} lg={2} className="identity-management__mapping-direction">
                       <span role="img" aria-label="Maps remote groups to local groups"><ArrowRightIcon /></span>
                     </GridItem>
                     <GridItem span={12} lg={5}>
@@ -508,7 +554,7 @@ export function IdentityManagement() {
                               <Thead><Tr><Th>Remote group</Th><Th>Local group</Th><Th>Action</Th></Tr></Thead>
                               <Tbody>{selectedMappings.map(({ localGroup, mapping }) => (
                                 <Tr key={`${localGroup.id ?? localGroup.name}:${mapping.provider}:${mapping.group}`}>
-                                  <Td><strong>{mapping.group}</strong><div className="identity-management__meta">Provider group ID: {mapping.groupId || 'not supplied (matched by path)'}</div></Td>
+                                  <Td><strong>{mapping.group}</strong><div className="identity-management__meta">Provider group ID: {mapping.groupId || 'not supplied (matched by exact claim value)'}</div></Td>
                                   <Td>{localGroup.name}</Td>
                                   <Td><Button variant="plain" aria-label={`Remove mapping ${mapping.group} from ${localGroup.name}`} isDisabled={savingMapping || deletingProviderId !== null} onClick={() => void saveMapping(localGroup, (localGroup.externalGroups ?? []).filter(item => item !== mapping))}><TrashIcon /></Button></Td>
                                 </Tr>
@@ -620,12 +666,24 @@ export function IdentityManagement() {
       <FormModal isOpen={providerForm !== null} title={editingProvider ? 'Edit provider' : 'Add provider'} description="Choose a provider type, then enter its connection details." onClose={() => setProviderForm(null)}>
         {providerForm && <Form onSubmit={event => void saveProvider(event)}>
           <FormGroup label="Provider type" isRequired fieldId="identity-type">
-            <FormSelect id="identity-type" aria-label="Provider type" value={providerForm.type} isDisabled={!!editingProvider} isRequired onChange={(_, value) => setField('type', value as ProviderForm['type'])}>
+            <FormSelect id="identity-type" aria-label="Provider type" value={providerForm.type} isDisabled={!!editingProvider} isRequired onChange={(_, value) => {
+              const type = value as ProviderForm['type'];
+              setProviderForm(current => current ? {
+                ...current,
+                type,
+                ...(type === 'dex' ? {
+                  groupDiscoveryMode: 'manual' as const,
+                  adminClientId: '',
+                  adminClientSecret: '',
+                } : {}),
+              } : null);
+            }}>
               <FormSelectOption value="" label="Select provider type" isDisabled />
               <FormSelectOption value="keycloak" label="Keycloak" />
+              <FormSelectOption value="dex" label="Dex" />
             </FormSelect>
           </FormGroup>
-          {providerForm.type === 'keycloak' && <>
+          {(providerForm.type === 'keycloak' || providerForm.type === 'dex') && <>
             <Title headingLevel="h4" size="md" className="identity-management__form-section">Provider details</Title>
             <FormGroup label="Provider ID" isRequired fieldId="identity-id"><TextInput id="identity-id" value={providerForm.id} isDisabled={!!editingProvider} isRequired onChange={(_, value) => {
               setProviderForm(current => current ? {
@@ -640,18 +698,28 @@ export function IdentityManagement() {
             <FormGroup label="Client ID" isRequired fieldId="identity-client"><TextInput id="identity-client" value={providerForm.clientId} isRequired onChange={(_, value) => setField('clientId', value)} /></FormGroup>
             <FormGroup label={editingProvider ? 'Client secret (leave blank to keep)' : 'Client secret'} isRequired={!editingProvider} fieldId="identity-secret"><TextInput id="identity-secret" type="password" value={providerForm.clientSecret ?? ''} isRequired={!editingProvider} onChange={(_, value) => setField('clientSecret', value)} /></FormGroup>
             <FormGroup label="Callback URL" isRequired fieldId="identity-callback"><TextInput id="identity-callback" value={providerForm.redirectUrl} isRequired onChange={(_, value) => setField('redirectUrl', value)} /></FormGroup>
-            <Title headingLevel="h4" size="md" className="identity-management__form-section">Group directory (optional)</Title>
-            <p className="identity-management__meta">Use a separate Keycloak service account with permission to read realm groups.</p>
-            <FormGroup label="Admin client ID" fieldId="identity-admin-client"><TextInput id="identity-admin-client" value={providerForm.adminClientId ?? ''} onChange={(_, value) => setField('adminClientId', value)} /></FormGroup>
-            <FormGroup label="Admin client secret (leave blank to keep)" fieldId="identity-admin-secret"><TextInput id="identity-admin-secret" type="password" value={providerForm.adminClientSecret ?? ''} onChange={(_, value) => setField('adminClientSecret', value)} /></FormGroup>
-            {editingProvider?.hasAdminClientSecret && <Button variant="secondary" onClick={() => {
+            <Title headingLevel="h4" size="md" className="identity-management__form-section">Group mapping method</Title>
+            {providerForm.type === 'keycloak' ? <>
+              <FormGroup label="Group mapping method" fieldId="identity-group-discovery-mode">
+                <FormSelect id="identity-group-discovery-mode" value={providerForm.groupDiscoveryMode} onChange={(_, value) => setField('groupDiscoveryMode', value as ProviderForm['groupDiscoveryMode'])}>
+                  <FormSelectOption value="manual" label="Manual entry" />
+                  <FormSelectOption value="native" label="Native group explorer" />
+                </FormSelect>
+              </FormGroup>
+              <p className="identity-management__meta">Manual entry maps an exact OIDC <code>groups</code> claim. The native explorer lists Keycloak groups through a separate service account.</p>
+            </> : <p className="identity-management__meta">Dex uses manual mapping. Enter the exact <code>groups</code> claim value returned for a signed-in user; Dex does not provide a connector-neutral group catalog.</p>}
+            {providerForm.type === 'keycloak' && providerForm.groupDiscoveryMode === 'native' && <>
+              <FormGroup label="Admin client ID" isRequired fieldId="identity-admin-client"><TextInput id="identity-admin-client" value={providerForm.adminClientId ?? ''} isRequired onChange={(_, value) => setField('adminClientId', value)} /></FormGroup>
+              <FormGroup label={editingProvider?.hasAdminClientSecret ? 'Admin client secret (leave blank to keep)' : 'Admin client secret'} isRequired={!editingProvider?.hasAdminClientSecret} fieldId="identity-admin-secret"><TextInput id="identity-admin-secret" type="password" value={providerForm.adminClientSecret ?? ''} isRequired={!editingProvider?.hasAdminClientSecret} onChange={(_, value) => setField('adminClientSecret', value)} /></FormGroup>
+            </>}
+            {providerForm.type === 'keycloak' && editingProvider?.hasAdminClientSecret && <Button variant="secondary" onClick={() => {
               setProviderForm(null);
               requestConfirmation({
                 title: 'Remove group directory credentials?',
-                detail: 'Remote group browsing will be unavailable until new service credentials are configured.',
+                detail: 'This clears the Keycloak service client credentials and switches the provider to manual group mapping.',
                 destructive: true,
                 action: async () => {
-                  await identityApi.updateProvider(editingProvider.id, { adminClientId: '', adminClientSecret: '' });
+                  await identityApi.updateProvider(editingProvider.id, { adminClientId: '', adminClientSecret: '', groupDiscoveryMode: 'manual' });
                   await loadProviders();
                   setProviderForm(null);
                 },

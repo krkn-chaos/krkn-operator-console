@@ -13,7 +13,8 @@ export interface LoginProvider {
 /** Admin-visible configuration; the backend never returns secret values. */
 export interface IdentityProvider {
   id: string;
-  type: 'keycloak';
+  type: 'keycloak' | 'dex';
+  groupDiscoveryMode: 'manual' | 'native';
   displayName: string;
   issuer: string;
   clientId: string;
@@ -29,7 +30,8 @@ export interface IdentityProvider {
 
 export interface IdentityProviderInput {
   id: string;
-  type: 'keycloak';
+  type: 'keycloak' | 'dex';
+  groupDiscoveryMode: 'manual' | 'native';
   displayName: string;
   issuer: string;
   clientId: string;
@@ -43,7 +45,7 @@ export interface IdentityProviderInput {
 }
 
 export interface RemoteGroup extends ExternalGroupMapping {
-  id: string;
+  id?: string;
   name: string;
   path: string;
   claimValue: string;
