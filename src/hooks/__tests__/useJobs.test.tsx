@@ -1,6 +1,6 @@
 import { renderHook, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import type { ServerMessage } from '../../types/websocket';
+import type { JobsSortField, JobsSortOrder, ServerMessage } from '../../types/websocket';
 
 let capturedHandler: ((msg: ServerMessage) => void) | null = null;
 const mockConnectionState = { value: 'disconnected' as string };
@@ -197,6 +197,29 @@ describe('useJobs', () => {
 
     sendWsSnapshot([graphJob], undefined, undefined, currentSubscriptionId);
     expect(result.current.jobs).toEqual([graphJob]);
+  });
+
+  it('keeps server snapshot order after a sort change and ignores the old subscription', () => {
+    const { result, rerender } = renderHook(
+      ({ sortBy, sortOrder }: { sortBy: JobsSortField; sortOrder: JobsSortOrder }) => useJobs([], sortBy, sortOrder),
+      { initialProps: { sortBy: 'createdAt' as JobsSortField, sortOrder: 'desc' as JobsSortOrder } },
+    );
+    const oldSubscriptionId = vi.mocked(websocketService.subscribe).mock.calls[0][6] as string;
+    sendWsSnapshot([scenarioJob, graphJob], undefined, undefined, oldSubscriptionId);
+
+    rerender({ sortBy: 'name', sortOrder: 'asc' });
+    const subscriptions = vi.mocked(websocketService.subscribe).mock.calls;
+    const newSubscriptionId = subscriptions[subscriptions.length - 1][6] as string;
+    expect(newSubscriptionId).not.toBe(oldSubscriptionId);
+    expect(websocketService.subscribe).toHaveBeenLastCalledWith(
+      'jobs', 'jobs', undefined, 1, 20, [], newSubscriptionId, true, 'name', 'asc', undefined,
+    );
+
+    sendWsSnapshot([graphJob], undefined, undefined, oldSubscriptionId);
+    expect(result.current.jobs.map((job) => job.name)).toEqual(['run-001', 'graph-001']);
+
+    sendWsSnapshot([graphJob, scenarioJob], undefined, undefined, newSubscriptionId);
+    expect(result.current.jobs.map((job) => job.name)).toEqual(['graph-001', 'run-001']);
   });
 
   it('sets isLoading true on re-subscribe', () => {
