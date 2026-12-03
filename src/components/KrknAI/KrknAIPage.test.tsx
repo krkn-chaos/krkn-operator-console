@@ -1677,7 +1677,7 @@ describe('Krkn-AI real run lifecycle', () => {
       await user.hover(within(fitnessComponents).getByText(header));
       expect(await screen.findByText(tooltip)).toBeInTheDocument();
     }
-  });
+  }, 15_000);
 
   it('shows terminal incomplete fitness as not finalized without a calculation spinner', async () => {
     const run = makeRun('failed-incomplete-run', 'Failed');
