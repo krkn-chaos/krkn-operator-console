@@ -82,8 +82,9 @@ export function ClusterOptionInput({
 
   const chooseOption = (selected: string) => {
     if (selected !== CREATE_CUSTOM) {
-      if (optionState.selectionMode === 'list') {
-        onChange(JSON.stringify([...new Set([...selectedListNames(), selected])]));
+      if (optionState.selectionMode === 'list' || optionState.selectionMode === 'bracket_list') {
+        const names = [...new Set([...selectedListNames(), selected])];
+        onChange(optionState.selectionMode === 'bracket_list' ? `[${names.join(',')}]` : JSON.stringify(names));
       } else if (optionState.selectionMode === 'comma') {
         const names = value.split(',').map((name) => name.trim());
         if (search) names.pop();
@@ -91,18 +92,19 @@ export function ClusterOptionInput({
       } else {
         onChange(selected);
       }
-    } else if (optionState.selectionMode === 'list' && !value.trimStart().startsWith('[')) {
-      onChange(JSON.stringify(value.split(',').map((name) => name.trim()).filter(Boolean)));
+    } else if ((optionState.selectionMode === 'list' || optionState.selectionMode === 'bracket_list') && !value.trimStart().startsWith('[')) {
+      const names = value.split(',').map((name) => name.trim()).filter(Boolean);
+      onChange(optionState.selectionMode === 'bracket_list' ? `[${names.join(',')}]` : JSON.stringify(names));
     }
     closeOptions(true);
   };
 
   const handleInputChange = (nextValue: string) => {
     onChange(nextValue);
-    if (optionState.selectionMode === 'list' && nextValue.trimStart().startsWith('[') && nextValue.includes(']')) {
+    if ((optionState.selectionMode === 'list' || optionState.selectionMode === 'bracket_list') && nextValue.trimStart().startsWith('[') && nextValue.includes(']')) {
       setSearch(nextValue.slice(nextValue.lastIndexOf(']') + 1).replace(/^,/, ''));
     } else {
-      setSearch(optionState.selectionMode === 'comma' || optionState.selectionMode === 'list'
+      setSearch(optionState.selectionMode === 'comma' || optionState.selectionMode === 'list' || optionState.selectionMode === 'bracket_list'
         ? nextValue.split(',').pop() ?? '' : nextValue);
     }
     setFocusedIndex(-1);

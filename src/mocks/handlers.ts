@@ -599,6 +599,7 @@ export const handlers = [
       namespaces: ['default', 'kube-system', 'shop', 'robot-shop'].map((name) => ({ metadata: { name } })),
       nodes: ['ip-10-0-1-100.ec2.internal', 'ip-10-0-1-101.ec2.internal'].map((name) => ({ metadata: { name, labels: { 'node-role.kubernetes.io/worker': '' } } })),
       pods: [{ metadata: { name: 'web-0', namespace: 'shop', labels: { app: 'web' } }, spec: { containers: [{ name: 'web' }] } }],
+      services: [{ metadata: { name: 'frontend', namespace: 'shop', labels: { app: 'frontend' } }, spec: { selector: { app: 'web' } } }],
       pvcs: [{ metadata: { name: 'shop-data', namespace: 'shop' } }],
       vmi: [{ metadata: { name: 'demo-vm', namespace: 'default', labels: { app: 'demo' } } }],
       serviceaccounts: [{ metadata: { name: 'default', namespace: 'shop' } }],
@@ -619,9 +620,9 @@ export const handlers = [
       title: name,
       description: `Chaos scenario: ${name}`,
       fields: [
-        { name: 'namespace', short_description: 'Target namespace', description: 'Kubernetes namespace to target', variable: 'NAMESPACE', type: 'string', required: true, default: 'default' },
+        { name: 'namespace', short_description: 'Target namespace', description: 'Kubernetes namespace to target', variable: 'NAMESPACE', type: 'string', required: true, default: 'default', cluster_object: 'namespace_name' },
         { name: 'duration', short_description: 'Duration in seconds', description: 'How long the chaos should run', variable: 'DURATION', type: 'number', required: false, default: '60' },
-        { name: 'label_selector', short_description: 'Pod selector', description: 'Label selector for target pods', variable: 'LABEL_SELECTOR', type: 'string', required: false, default: '' },
+        { name: 'label_selector', short_description: 'Pod selector', description: 'Label selector for target pods', variable: 'LABEL_SELECTOR', type: 'string', required: false, default: '', cluster_object: 'pod_label_selector', cluster_object_namespace_variable: 'NAMESPACE' },
       ],
     });
   }),

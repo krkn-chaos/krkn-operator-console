@@ -44,6 +44,7 @@ describe('ScenarioDetail', () => {
       {
         name: 'namespace',
         variable: 'NAMESPACE',
+        cluster_object: 'namespace_name',
         short_description: 'Target namespace',
         title: 'Target namespace',
         description: 'Namespace where pods will be killed',
@@ -201,7 +202,7 @@ describe('ScenarioDetail', () => {
       items: [{ metadata: { name: resource === 'namespaces' ? 'default' : 'worker-1' } }],
     }));
     const nodeName: StringField = {
-      name: 'node-name', variable: 'NODE_NAME', short_description: 'Node name',
+      name: 'node-name', variable: 'NODE_NAME', cluster_object: 'node_name', short_description: 'Node name',
       description: 'Node to target', type: 'string', required: true, default: '',
     };
     renderWithContext({ scenarioDetail: { ...mockScenarioDetail, fields: [mockScenarioDetail.fields[0], nodeName] } });
@@ -218,7 +219,7 @@ describe('ScenarioDetail', () => {
         : [{ metadata: { name: 'pod-a', namespace: 'team-a' } }],
     }));
     const podName: StringField = {
-      name: 'pod-name', variable: 'POD_NAME', short_description: 'Pod name',
+      name: 'pod-name', variable: 'POD_NAME', cluster_object: 'pod_name', cluster_object_namespace_variable: 'NAMESPACE', short_description: 'Pod name',
       description: 'Pod to target', type: 'string', required: true, default: '',
     };
     renderWithContext({
@@ -244,7 +245,7 @@ describe('ScenarioDetail', () => {
     let resolvePrefetch!: (result: { items: Array<{ metadata: { name: string } }> }) => void;
     getResources.mockImplementationOnce(() => new Promise((resolve) => { resolvePrefetch = resolve; }));
     const nodeName: StringField = {
-      name: 'node-name', variable: 'NODE_NAME', short_description: 'Node name',
+      name: 'node-name', variable: 'NODE_NAME', cluster_object: 'node_name', short_description: 'Node name',
       description: 'Node to target', type: 'string', required: true, default: '',
     };
     renderWithContext({
@@ -273,7 +274,7 @@ describe('ScenarioDetail', () => {
       items: [{ metadata: { name: resource === 'nodes' ? 'worker-1' : 'shared' } }],
     }));
     const nodeName: StringField = {
-      name: 'node-name', variable: 'NODE_NAME', short_description: 'Node name',
+      name: 'node-name', variable: 'NODE_NAME', cluster_object: 'node_name', short_description: 'Node name',
       description: 'Node to target', type: 'string', required: true, default: '',
     };
     renderWithContext({
@@ -298,7 +299,7 @@ describe('ScenarioDetail', () => {
         : [{ metadata: { name: namespace === 'team-a' ? 'pod-a' : 'pod-b' } }],
     }));
     const podName: StringField = {
-      name: 'pod-name', variable: 'POD_NAME', short_description: 'Pod name',
+      name: 'pod-name', variable: 'POD_NAME', cluster_object: 'pod_name', cluster_object_namespace_variable: 'NAMESPACE', short_description: 'Pod name',
       description: 'Pod to target', type: 'string', required: true, default: '',
     };
     const detail = { ...mockScenarioDetail, fields: [mockScenarioDetail.fields[0], podName] };
@@ -326,6 +327,25 @@ describe('ScenarioDetail', () => {
     expect(screen.queryByText('pod-a')).not.toBeInTheDocument();
   });
 
+  it('uses declared namespace variable for a newly marked pod field', async () => {
+    const user = userEvent.setup();
+    vi.mocked(operatorApi.getClusterResources).mockResolvedValue({ items: [{ metadata: { name: 'pod-a', namespace: 'team-a' } }] });
+    renderWithContext({
+      scenarioDetail: { ...mockScenarioDetail, fields: [
+        { ...mockScenarioDetail.fields[0], variable: 'TARGET_NAMESPACE', cluster_object: 'namespace_name' },
+        { name: 'target-pod', variable: 'TARGET_POD', short_description: 'Target pod',
+          description: '', type: 'string', required: true, cluster_object: 'pod_name',
+          cluster_object_namespace_variable: 'TARGET_NAMESPACE' },
+      ] },
+      scenarioFormValues: { TARGET_NAMESPACE: 'team-a', TARGET_POD: '' },
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Show Target pod options' }));
+    await waitFor(() => expect(operatorApi.getClusterResources).toHaveBeenCalledWith(
+      resourceRequest('pods', { namespace: 'team-a' }),
+    ));
+  });
+
   it.each([
     ['POD_LABEL', 'POD_LABEL', 'Exclude label'],
     ['LABEL_SELECTOR', 'LABEL_SELECTOR', 'Exclude label'],
@@ -338,11 +358,11 @@ describe('ScenarioDetail', () => {
         : [{ metadata: { name: 'pod-1', labels: { app: 'demo', protected: 'true' } } }],
     }));
     const podLabel: StringField = {
-      name: 'pod-label', variable: includeVariable, short_description: 'Pod label',
+      name: 'pod-label', variable: includeVariable, cluster_object: 'pod_label_selector', cluster_object_namespace_variable: 'NAMESPACE', short_description: 'Pod label',
       description: '', type: 'string', required: true,
     };
     const excludeLabel: StringField = {
-      name: 'exclude-label', variable: 'EXCLUDE_LABEL', short_description: 'Exclude label',
+      name: 'exclude-label', variable: 'EXCLUDE_LABEL', cluster_object: 'pod_label_selector_exclude', cluster_object_namespace_variable: 'NAMESPACE', short_description: 'Exclude label',
       description: '', type: 'string', required: true,
     };
     renderWithContext({
@@ -359,11 +379,11 @@ describe('ScenarioDetail', () => {
   it('blocks equal pod include and exclude labels entered as custom values', async () => {
     const user = userEvent.setup();
     const podLabel: StringField = {
-      name: 'pod-label', variable: 'POD_LABEL', short_description: 'Pod label',
+      name: 'pod-label', variable: 'POD_LABEL', cluster_object: 'pod_label_selector', cluster_object_namespace_variable: 'NAMESPACE', short_description: 'Pod label',
       description: '', type: 'string', required: true,
     };
     const excludeLabel: StringField = {
-      name: 'exclude-label', variable: 'EXCLUDE_LABEL', short_description: 'Exclude label',
+      name: 'exclude-label', variable: 'EXCLUDE_LABEL', cluster_object: 'pod_label_selector_exclude', cluster_object_namespace_variable: 'NAMESPACE', short_description: 'Exclude label',
       description: '', type: 'string', required: false,
     };
     renderWithContext({
@@ -382,8 +402,8 @@ describe('ScenarioDetail', () => {
       startInPreview: true,
       scenarioDetail: { ...mockScenarioDetail, fields: [
         mockScenarioDetail.fields[0],
-        { name: 'pod-label', variable: 'POD_LABEL', short_description: 'Pod label', description: '', type: 'string', required: true },
-        { name: 'exclude-label', variable: 'EXCLUDE_LABEL', short_description: 'Exclude label', description: '', type: 'string', required: false },
+        { name: 'pod-label', variable: 'POD_LABEL', cluster_object: 'pod_label_selector', cluster_object_namespace_variable: 'NAMESPACE', short_description: 'Pod label', description: '', type: 'string', required: true },
+        { name: 'exclude-label', variable: 'EXCLUDE_LABEL', cluster_object: 'pod_label_selector_exclude', cluster_object_namespace_variable: 'NAMESPACE', short_description: 'Exclude label', description: '', type: 'string', required: false },
       ] },
       scenarioFormValues: { NAMESPACE: 'default', POD_LABEL: 'app=demo', EXCLUDE_LABEL: 'app=demo' },
     });
@@ -402,8 +422,8 @@ describe('ScenarioDetail', () => {
     }));
     const detail: ScenarioDetailType = { ...mockScenarioDetail, fields: [
       mockScenarioDetail.fields[0],
-      { name: 'pod-label', variable: 'POD_LABEL', short_description: 'Pod label', description: '', type: 'string', required: true },
-      { name: 'exclude-label', variable: 'EXCLUDE_LABEL', short_description: 'Exclude label', description: '', type: 'string', required: false },
+      { name: 'pod-label', variable: 'POD_LABEL', cluster_object: 'pod_label_selector', cluster_object_namespace_variable: 'NAMESPACE', short_description: 'Pod label', description: '', type: 'string', required: true },
+      { name: 'exclude-label', variable: 'EXCLUDE_LABEL', cluster_object: 'pod_label_selector_exclude', cluster_object_namespace_variable: 'NAMESPACE', short_description: 'Exclude label', description: '', type: 'string', required: false },
     ] };
     function Form() {
       const [state, setState] = useState<AppState>({
@@ -454,7 +474,7 @@ describe('ScenarioDetail', () => {
       return { items };
     });
     const podLabel: StringField = {
-      name: 'pod-label', variable: 'POD_LABEL', short_description: 'Pod label',
+      name: 'pod-label', variable: 'POD_LABEL', cluster_object: 'pod_label_selector', cluster_object_namespace_variable: 'NAMESPACE', short_description: 'Pod label',
       description: 'Label of pods to target', type: 'string', required: true, default: '',
     };
     renderWithContext({
@@ -474,7 +494,7 @@ describe('ScenarioDetail', () => {
     const user = userEvent.setup();
     vi.mocked(operatorApi.getClusterResources).mockResolvedValue({ items: [{ metadata: { name: 'worker-1' } }] });
     const nodeName: StringField = {
-      name: 'node-name', variable: 'NODE_NAME', short_description: 'Node name',
+      name: 'node-name', variable: 'NODE_NAME', cluster_object: 'node_name', short_description: 'Node name',
       description: 'Node to target', type: 'string', required: true, default: '',
     };
     renderWithContext({
@@ -497,10 +517,10 @@ describe('ScenarioDetail', () => {
     renderWithContext({
       scenarioDetail: { ...mockScenarioDetail, fields: [
         mockScenarioDetail.fields[0],
-        { name: 'pod-name', variable: 'POD_NAME', short_description: 'Pod name', description: '', type: 'string', required: false },
+        { name: 'pod-name', variable: 'POD_NAME', cluster_object: 'pod_name', cluster_object_namespace_variable: 'NAMESPACE', short_description: 'Pod name', description: '', type: 'string', required: false },
       ] },
       scenarioGlobals: { ...mockScenarioGlobals, fields: [
-        { name: 'virt-node', variable: 'KUBE_VIRT_NODE_NAME', short_description: 'Virtualization node', description: '', type: 'string', required: false },
+        { name: 'virt-node', variable: 'KUBE_VIRT_NODE_NAME', cluster_object: 'node_name', short_description: 'Virtualization node', description: '', type: 'string', required: false },
       ] },
     });
 
@@ -522,7 +542,7 @@ describe('ScenarioDetail', () => {
     renderWithContext({
       scenarioDetail: { ...mockScenarioDetail, fields: [
         mockScenarioDetail.fields[0],
-        { name: 'pod-name', variable: 'POD_NAME', short_description: 'Pod name', description: '', type: 'string', required: true },
+        { name: 'pod-name', variable: 'POD_NAME', cluster_object: 'pod_name', cluster_object_namespace_variable: 'NAMESPACE', short_description: 'Pod name', description: '', type: 'string', required: true },
       ] },
       scenarioFormValues: { NAMESPACE: 'workloads', KUBE_VIRT_NAMESPACE: 'virtualization' },
       globalFormValues: { KUBE_VIRT_NAMESPACE: 'virtualization' },

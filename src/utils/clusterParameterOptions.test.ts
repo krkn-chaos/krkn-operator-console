@@ -8,15 +8,24 @@ const field = (variable: string): StringField => ({
   name: variable.toLowerCase(), variable, short_description: variable,
   description: '', type: 'string', required: false,
 });
+const marked = (variable: string, cluster_object: string, extra: Partial<StringField> = {}): StringField =>
+  ({ ...field(variable), cluster_object, ...extra });
 
 describe('cluster parameter options', () => {
+  it('uses field metadata for arbitrary variable names and ignores unmarked familiar names', () => {
+    expect(getClusterOptionSource('network-chaos', {
+      ...field('CUSTOM_TARGET'), cluster_object: 'node_label_selector',
+    }, {})).toEqual({ resource: 'nodes', selection: 'label', namespaced: false });
+    expect(getClusterOptionSource('node-scenarios', field('NODE_NAME'), {})).toBeNull();
+  });
+
   it('reads structured pod items without terminal command output', async () => {
     const listResources = vi.fn(async (_cluster, resource: string, _namespace?: string, _allNamespaces?: boolean) => ({
       items: resource === 'namespaces'
         ? [{ metadata: { name: 'team-a' } }]
         : [{ metadata: { name: 'pod-a', namespace: 'team-a', labels: { app: 'web' } } }],
     }));
-    const source = getClusterOptionSource('pod-scenarios', field('POD_LABEL'), {});
+    const source = getClusterOptionSource('pod-scenarios', marked('POD_LABEL', 'pod_label_selector'), {});
 
     const options = await discoverClusterOptions({
       uuid: 'target-1', clusters: [{ operatorName: 'operator-a', clusterName: 'shared' }], source: source!,
@@ -29,7 +38,7 @@ describe('cluster parameter options', () => {
 
   it('uses same resource reader for node names', async () => {
     const listResources = vi.fn(async () => ({ items: [{ metadata: { name: 'worker-a' } }] }));
-    const source = getClusterOptionSource('node-scenarios', field('NODE_NAME'), {});
+    const source = getClusterOptionSource('node-scenarios', marked('NODE_NAME', 'node_name'), {});
 
     const options = await discoverClusterOptions({
       uuid: 'target-1', clusters: [{ operatorName: 'operator-a', clusterName: 'shared' }], source: source!,
@@ -51,7 +60,7 @@ describe('cluster parameter options', () => {
         } })),
       };
     });
-    const source = getClusterOptionSource('pod-scenarios', field('POD_NAME'), {});
+    const source = getClusterOptionSource('pod-scenarios', marked('POD_NAME', 'pod_name'), {});
     expect(source).not.toBeNull();
     const options = await discoverClusterOptions({
       uuid: 'test-uuid', clusters: [{ operatorName: 'provider', clusterName: 'first' }, { operatorName: 'provider', clusterName: 'second' }], source: source!,
@@ -70,7 +79,7 @@ describe('cluster parameter options', () => {
       { operatorName: 'provider-a', clusterName: 'same' },
       { operatorName: 'provider-b', clusterName: 'same' },
     ];
-    const source = getClusterOptionSource('pod-scenarios', field('NAMESPACE'), {});
+    const source = getClusterOptionSource('pod-scenarios', marked('NAMESPACE', 'namespace_name'), {});
     const options = await discoverClusterOptions({
       uuid: 'test-uuid', clusters, source: source!, listResources, cache: new Map(),
     });
@@ -83,7 +92,7 @@ describe('cluster parameter options', () => {
     const listResources = vi.fn(async () => ({
       items: [{ metadata: { name: 'pod-a' } }],
     }));
-    const source = getClusterOptionSource('pod-scenarios', field('POD_NAME'), {});
+    const source = getClusterOptionSource('pod-scenarios', marked('POD_NAME', 'pod_name'), {});
 
     const options = await discoverClusterOptions({
       uuid: 'test-uuid', clusters: [{ operatorName: 'provider', clusterName: 'first' }], source: source!,
@@ -105,7 +114,7 @@ describe('cluster parameter options', () => {
           { metadata: { name: 'other', namespace: 'default' } },
         ],
     }));
-    const source = getClusterOptionSource('pod-scenarios', field('POD_NAME'), {});
+    const source = getClusterOptionSource('pod-scenarios', marked('POD_NAME', 'pod_name'), {});
 
     const options = await discoverClusterOptions({
       uuid: 'test-uuid', clusters: [{ operatorName: 'provider', clusterName: 'first' }], source: source!,
@@ -128,7 +137,7 @@ describe('cluster parameter options', () => {
             { metadata: { name: 'pod-b', namespace: 'team-b' } },
           ],
       }));
-      const source = getClusterOptionSource('pod-scenarios', field('POD_NAME'), {});
+    const source = getClusterOptionSource('pod-scenarios', marked('POD_NAME', 'pod_name'), {});
       const cache = new Map();
       const discover = (namespaceExpression: string, refresh = false) => discoverClusterOptions({
         uuid: 'test-uuid', clusters: [{ operatorName: 'provider', clusterName: 'first' }], source: source!,
@@ -153,42 +162,83 @@ describe('cluster parameter options', () => {
   it('uses comma selection for node-scenarios NODE_NAME and keeps plural field modes', () => {
     const nodeNameField = nodeScenario.fields.find((entry) => entry.variable === 'NODE_NAME');
     expect(nodeNameField).toBeDefined();
-    expect(getClusterOptionSource(nodeScenario.name, { ...nodeNameField!, type: 'string' }, {})).toMatchObject({
+    expect(getClusterOptionSource(nodeScenario.name, { ...nodeNameField!, type: 'string', cluster_object: 'node_name', cluster_object_format: 'comma' }, {})).toMatchObject({
       resource: 'nodes', selectionMode: 'comma',
     });
-    expect(getClusterOptionSource('node-scenarios', field('NODE_NAMES'), {})).toMatchObject({
+    expect(getClusterOptionSource('node-scenarios', marked('NODE_NAMES', 'node_name', { cluster_object_format: 'list' }), {})).toMatchObject({
       selectionMode: 'list',
     });
-    expect(getClusterOptionSource('pod-scenarios', field('POD_NAMES'), {})).toMatchObject({
+    expect(getClusterOptionSource('pod-scenarios', marked('POD_NAMES', 'pod_name', { cluster_object_format: 'comma' }), {})).toMatchObject({
       selectionMode: 'comma',
     });
   });
 
   it('maps node selectors to nodes without a namespace dependency', () => {
-    const source = getClusterOptionSource('node-scenarios', field('LABEL_SELECTOR'), {});
+    const source = getClusterOptionSource('node-scenarios', marked('LABEL_SELECTOR', 'node_label_selector'), {});
     expect(source).toEqual({ resource: 'nodes', selection: 'label', namespaced: false });
+  });
+
+  it('omits discovered labels rejected by field validator', async () => {
+    const source = getClusterOptionSource('', marked('NODE_SELECTOR', 'node_label_selector', {
+      validator: '^$|^.+\\=.+$',
+    }), {});
+    const result = await discoverClusterOptions({
+      uuid: 'target', clusters: [{ operatorName: 'provider', clusterName: 'first' }],
+      source: source!, cache: new Map(),
+      listResources: async () => ({ items: [{ metadata: {
+        name: 'worker', labels: { 'node-role.kubernetes.io/worker': '', app: 'web' },
+      } }] }),
+    });
+    expect(result).toEqual(['app=web']);
   });
 
   it.each(['vmi-outage', 'kubevirt-outage'])('discovers KubeVirt names from global metadata for %s', (scenario) => {
     const kubeVirtNameField = scenarioGlobals.fields.find((entry) => entry.variable === 'KUBE_VIRT_NAME');
     expect(kubeVirtNameField).toBeDefined();
 
-    expect(getClusterOptionSource(scenario, field(kubeVirtNameField!.variable), {})).toEqual({
+    expect(getClusterOptionSource(scenario, marked(kubeVirtNameField!.variable, 'vmi_name'), {})).toEqual({
       resource: 'vmi', selection: 'name', namespaced: true,
     });
   });
 
   it('uses list selections for pod and node OBJECT_NAME in time-scenarios', () => {
-    expect(getClusterOptionSource('time-scenarios', field('OBJECT_NAME'), { OBJECT_TYPE: 'pod' })).toMatchObject({
+    expect(getClusterOptionSource('time-scenarios', marked('OBJECT_NAME', 'object_name', { cluster_object_kind_variable: 'OBJECT_TYPE', cluster_object_format: 'list' }), { OBJECT_TYPE: 'pod' })).toMatchObject({
       resource: 'pods', selectionMode: 'list',
     });
-    expect(getClusterOptionSource('time-scenarios', field('OBJECT_NAME'), { OBJECT_TYPE: 'node' })).toMatchObject({
+    expect(getClusterOptionSource('time-scenarios', marked('OBJECT_NAME', 'object_name', { cluster_object_kind_variable: 'OBJECT_TYPE', cluster_object_format: 'list' }), { OBJECT_TYPE: 'node' })).toMatchObject({
       resource: 'nodes', selectionMode: 'list',
     });
   });
 
+  it('limits container names to pods listed by a parent field', async () => {
+    const source = getClusterOptionSource('', marked('CONTAINER', 'pod_container_name', {
+      cluster_object_parent_variable: 'OBJECT_NAME',
+    }), {});
+    const listResources = vi.fn(async () => ({ items: [
+      { metadata: { name: 'pod-a' }, spec: { containers: [{ name: 'app-a' }] } },
+      { metadata: { name: 'pod-b' }, spec: { containers: [{ name: 'app-b' }] } },
+      { metadata: { name: 'pod-c' }, spec: { containers: [{ name: 'app-c' }] } },
+    ] }));
+    const result = await discoverClusterOptions({
+      uuid: 'target', clusters: [{ operatorName: 'provider', clusterName: 'first' }],
+      source: source!, namespaceExpression: 'team-a', podName: '[pod-a,pod-b]',
+      listResources, cache: new Map(),
+    });
+    expect(result).toEqual(['app-a', 'app-b']);
+  });
+
+  it('reads service selectors from typed metadata', async () => {
+    const source = getClusterOptionSource('', marked('TARGET', 'service_pod_selector'), {});
+    const result = await discoverClusterOptions({
+      uuid: 'target', clusters: [{ operatorName: 'provider', clusterName: 'first' }],
+      source: source!, namespaceExpression: 'team-a', cache: new Map(),
+      listResources: async () => ({ items: [{ metadata: { name: 'frontend' }, spec: { selector: { app: 'web' } } }] }),
+    });
+    expect(result).toEqual(['app=web']);
+  });
+
   it('leaves ambiguous selectors editable without unrelated suggestions', () => {
     expect(getClusterOptionSource('service-disruption-scenarios', field('LABEL_SELECTOR'), {})).toBeNull();
-    expect(getClusterOptionSource('time-scenarios', field('OBJECT_NAME'), { OBJECT_TYPE: 'deployment' })).toBeNull();
+    expect(getClusterOptionSource('time-scenarios', marked('OBJECT_NAME', 'object_name', { cluster_object_kind_variable: 'OBJECT_TYPE' }), { OBJECT_TYPE: 'deployment' })).toBeNull();
   });
 });

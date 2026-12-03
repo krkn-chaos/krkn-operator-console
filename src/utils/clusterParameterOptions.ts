@@ -3,14 +3,14 @@ import type { ClusterResourceName, ClusterResourcesResponse, ScenarioField, Scen
 type ClusterRef = Pick<SelectedCluster, 'operatorName' | 'clusterName'>;
 
 type Resource = ClusterResourceName;
-type Selection = 'name' | 'label' | 'container';
+type Selection = 'name' | 'label' | 'container' | 'pod_selector';
 const LIST_CACHE_TTL_MS = 30_000;
 
 export interface ClusterFieldOptionState {
   options: string[];
   status: 'idle' | 'loading' | 'ready' | 'error';
   error?: string;
-  selectionMode?: 'single' | 'comma' | 'list';
+  selectionMode?: 'single' | 'comma' | 'list' | 'bracket_list';
   clearable?: boolean;
 }
 
@@ -18,7 +18,10 @@ export interface ClusterOptionSource {
   resource: Resource;
   selection: Selection;
   namespaced: boolean;
-  selectionMode?: 'comma' | 'list';
+  selectionMode?: 'comma' | 'list' | 'bracket_list';
+  namespaceVariable?: string;
+  parentVariable?: string;
+  validator?: string;
 }
 
 type KubeItem = ClusterResourcesResponse['items'][number];
@@ -28,10 +31,11 @@ export type ClusterResourceReader = (
   cluster: ClusterRef, resource: Resource, namespace?: string, allNamespaces?: boolean,
 ) => Promise<KubeList>;
 
-const namespaced = (resource: Resource, selection: Selection = 'name'): ClusterOptionSource =>
-  ({ resource, selection, namespaced: true });
-const clusterScoped = (resource: Resource, selection: Selection = 'name'): ClusterOptionSource =>
-  ({ resource, selection, namespaced: false });
+const resources: Record<string, Resource> = {
+  namespace: 'namespaces', node: 'nodes', pod: 'pods', service: 'services',
+  pvc: 'pvcs', vmi: 'vmi', service_account: 'serviceaccounts',
+};
+const namespacedResources = new Set<Resource>(['pods', 'services', 'pvcs', 'vmi', 'serviceaccounts']);
 
 /**
  * Finds discovery resource and selection mode for a string field. Returns null
@@ -40,56 +44,50 @@ const clusterScoped = (resource: Resource, selection: Selection = 'name'): Clust
  * @example
  * const field: ScenarioField = {
  *   name: 'pod-name', variable: 'POD_NAME', short_description: 'Pod name',
- *   description: '', type: 'string', required: false,
+ *   description: '', type: 'string', required: false, cluster_object: 'pod_name',
  * };
  * const source = getClusterOptionSource('pod-scenarios', field, {});
  * if (source === null) throw new Error('POD_NAME has no discovery source');
  * console.log(source); // { resource: 'pods', selection: 'name', namespaced: true }
  */
 export function getClusterOptionSource(
-  scenarioName: string,
+  _scenarioName: string,
   field: ScenarioField,
   values: ScenarioFormValues,
 ): ClusterOptionSource | null {
-  if (field.type !== 'string' || field.secret) return null;
-  const variable = field.variable.toUpperCase();
-  const scenario = scenarioName.toLowerCase();
+  if (field.type !== 'string' || field.secret || !field.cluster_object) return null;
 
-  if (variable === 'NAMESPACE' || variable === 'KUBE_VIRT_NAMESPACE') return clusterScoped('namespaces');
-  if (['NODE_NAME', 'NODE_NAMES', 'KUBE_VIRT_NODE_NAME', 'KUBE_VIRT_SSH_NODE'].includes(variable)) {
-    const selectionMode = variable === 'NODE_NAME' ? 'comma' : variable === 'NODE_NAMES' ? 'list' : undefined;
-    return { ...clusterScoped('nodes'), ...(selectionMode && { selectionMode }) };
+  const marker = field.cluster_object;
+  let kind: string;
+  let selection: Selection;
+  if (marker === 'pod_container_name') {
+    kind = 'pod';
+    selection = 'container';
+  } else if (marker === 'service_pod_selector') {
+    kind = 'service';
+    selection = 'pod_selector';
+  } else if (marker === 'object_name' || marker === 'object_label_selector') {
+    kind = String(values[field.cluster_object_kind_variable ?? ''] ?? '').toLowerCase();
+    selection = marker === 'object_name' ? 'name' : 'label';
+  } else {
+    const match = /^(namespace|node|pod|service|pvc|vmi|service_account)_(name|label_selector)(?:_exclude)?$/.exec(marker);
+    if (!match) return null;
+    kind = match[1];
+    selection = match[2] === 'name' ? 'name' : 'label';
   }
-  if (['POD_NAME', 'POD_NAMES'].includes(variable)) {
-    return { ...namespaced('pods'), ...(variable === 'POD_NAMES' && { selectionMode: 'comma' as const }) };
+  const resource = resources[kind];
+  if (!resource) return null;
+  if (field.validator) {
+    try { new RegExp(field.validator); } catch { return null; }
   }
-  if (variable === 'PVC_NAME') return namespaced('pvcs');
-  if (variable === 'KUBE_VIRT_NAME' && ['vmi-outage', 'kubevirt-outage'].includes(scenario)) return namespaced('vmi');
-  if (variable === 'CONTAINER_NAME') return namespaced('pods', 'container');
-  if (variable === 'SERVICE_ACCOUNT') return namespaced('serviceaccounts');
-  if (variable === 'POD_LABEL' || variable === 'NODE_LABEL_SELECTOR') {
-    return variable === 'POD_LABEL' ? namespaced('pods', 'label') : clusterScoped('nodes', 'label');
-  }
-  if (variable === 'NODE_SELECTOR') return clusterScoped('nodes', 'label');
-
-  if (variable === 'OBJECT_NAME' && scenario === 'time-scenarios') {
-    const objectType = String(values.OBJECT_TYPE ?? 'pod').toLowerCase();
-    if (objectType === 'node') return { ...clusterScoped('nodes'), selectionMode: 'list' };
-    if (objectType === 'pod') return { ...namespaced('pods'), selectionMode: 'list' };
-    return null;
-  }
-  if (variable !== 'LABEL_SELECTOR' && variable !== 'EXCLUDE_LABEL') return null;
-
-  if (['vmi-outage', 'kubevirt-outage'].includes(scenario)) return namespaced('vmi', 'label');
-  if (scenario === 'time-scenarios') {
-    const objectType = String(values.OBJECT_TYPE ?? 'pod').toLowerCase();
-    if (objectType === 'node') return clusterScoped('nodes', 'label');
-    if (objectType === 'pod') return namespaced('pods', 'label');
-    return null;
-  }
-  if (scenario.startsWith('node-') || scenario === 'node-scenarios') return clusterScoped('nodes', 'label');
-  if (scenario.startsWith('pod-') || scenario === 'container-scenarios') return namespaced('pods', 'label');
-  return null;
+  const format = field.cluster_object_format;
+  return {
+    resource, selection, namespaced: namespacedResources.has(resource),
+    ...(format && format !== 'single' && { selectionMode: format }),
+    ...(field.cluster_object_namespace_variable && { namespaceVariable: field.cluster_object_namespace_variable }),
+    ...(field.cluster_object_parent_variable && { parentVariable: field.cluster_object_parent_variable }),
+    ...(field.validator && { validator: field.validator }),
+  };
 }
 
 export function clusterOptionQueryKey(
@@ -102,7 +100,7 @@ export function clusterOptionQueryKey(
   return JSON.stringify([
     uuid, clusters.map(({ operatorName, clusterName }) => [operatorName, clusterName]).sort(([aProvider, aName], [bProvider, bName]) =>
       aProvider.localeCompare(bProvider) || aName.localeCompare(bName)), source.resource, source.selection,
-    source.namespaced ? namespaceExpression : '', source.selection === 'container' ? podName : '',
+    source.namespaced ? namespaceExpression : '', source.selection === 'container' ? podName : '', source.validator ?? '',
   ]);
 }
 
@@ -111,9 +109,14 @@ function optionValues(items: KubeItem[], source: ClusterOptionSource, podName: s
     return items.map((item) => item.metadata?.name).filter((name): name is string => Boolean(name));
   }
   if (source.selection === 'container') {
+    const selectedPods = new Set(podName.replace(/^\s*\[/, '').replace(/\]\s*$/, '')
+      .split(',').map((name) => name.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean));
     return items
-      .filter((item) => !podName || item.metadata?.name === podName)
+      .filter((item) => selectedPods.size === 0 || selectedPods.has(item.metadata?.name ?? ''))
       .flatMap((item) => item.spec?.containers?.map((container) => container.name).filter((name): name is string => Boolean(name)) ?? []);
+  }
+  if (source.selection === 'pod_selector') {
+    return items.flatMap((item) => Object.entries(item.spec?.selector ?? {}).map(([key, value]) => value ? `${key}=${value}` : key));
   }
   return items.flatMap((item) => Object.entries(item.metadata?.labels ?? {}).flatMap(([key, value]) => {
     if (source.resource === 'nodes' && value === '') return [key];
@@ -144,7 +147,7 @@ function matchingNamespaces(names: string[], expression: string): string[] {
  * const uuid = 'target-uuid';
  * const field: ScenarioField = {
  *   name: 'pod-name', variable: 'POD_NAME', short_description: 'Pod name',
- *   description: '', type: 'string', required: false,
+ *   description: '', type: 'string', required: false, cluster_object: 'pod_name',
  * };
  * const source = getClusterOptionSource('pod-scenarios', field, {});
  * if (source === null) throw new Error('POD_NAME has no discovery source');
@@ -208,7 +211,8 @@ export async function discoverClusterOptions({
       namespaces = [exactNamespace];
     } else {
       const perClusterNamespaces = await Promise.all(clusters.map(async (cluster) =>
-        new Set(optionValues((await getList(cluster, 'namespaces')).items, clusterScoped('namespaces'), '')),
+        new Set(optionValues((await getList(cluster, 'namespaces')).items,
+          { resource: 'namespaces', selection: 'name', namespaced: false }, '')),
       ));
       const commonNamespaces = [...perClusterNamespaces[0]].filter((name) =>
         perClusterNamespaces.every((candidate) => candidate.has(name)),
@@ -227,7 +231,8 @@ export async function discoverClusterOptions({
       : list.items;
     return new Set(optionValues(items, source, podName));
   }));
+  const validator = source.validator ? new RegExp(source.validator) : null;
   return [...perClusterOptions[0]].filter((value) =>
-    perClusterOptions.every((options) => options.has(value)),
+    perClusterOptions.every((options) => options.has(value)) && (!validator || validator.test(value)),
   ).sort();
 }

@@ -11,7 +11,7 @@ describe('ClusterOptionInput', () => {
     const user = userEvent.setup();
     const nodeNameField = nodeScenario.fields.find((entry) => entry.variable === 'NODE_NAME');
     expect(nodeNameField).toBeDefined();
-    const source = getClusterOptionSource(nodeScenario.name, { ...nodeNameField!, type: 'string' }, {});
+    const source = getClusterOptionSource(nodeScenario.name, { ...nodeNameField!, type: 'string', cluster_object_format: 'comma' }, {});
     expect(source).not.toBeNull();
     function Field() {
       const [value, setValue] = useState('');
@@ -173,6 +173,20 @@ describe('ClusterOptionInput', () => {
     await user.click(screen.getByRole('button', { name: 'Show Object name options' }));
     await user.click(screen.getByText('discovered-pod'));
     expect(input).toHaveValue('["discovered-pod"]');
+  });
+
+  it('serializes unquoted bracket lists when metadata requests bracket_list', async () => {
+    const user = userEvent.setup();
+    function Field() {
+      const [value, setValue] = useState('[custom-pod]');
+      return <ClusterOptionInput id="OBJECT_NAME" label="Object name" value={value}
+        optionState={{ options: ['discovered-pod'], status: 'ready', selectionMode: 'bracket_list' }}
+        onChange={setValue} />;
+    }
+    render(<Field />);
+    await user.click(screen.getByRole('button', { name: 'Show Object name options' }));
+    await user.click(screen.getByText('discovered-pod'));
+    expect(screen.getByRole('combobox', { name: 'Object name' })).toHaveValue('[custom-pod,discovered-pod]');
   });
 
   it('replaces a partial POD_NAMES token after closing and reopening options', async () => {
