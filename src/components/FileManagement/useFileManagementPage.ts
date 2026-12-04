@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { operatorApi } from '../../services/operatorApi';
 import { useRole } from '../../hooks/useRole';
 import { useVisibleCategories } from '../../hooks/useVisibleCategories';
@@ -42,6 +42,12 @@ export function useFileManagementPage() {
     loadFiles().finally(() => setLoading(false));
   }, [loadFiles]);
 
+  // Types already in use, offered as suggestions in the form.
+  const knownFileTypes = useMemo(
+    () => Array.from(new Set(files.map((file) => file.fileType).filter((type): type is string => !!type))).sort(),
+    [files],
+  );
+
   const openFileForm = (file: FileInfo | null, mode: 'create' | 'edit') => {
     setSelectedFile(file);
     setFileFormMode(mode);
@@ -79,6 +85,7 @@ export function useFileManagementPage() {
     files,
     categories,
     categoriesSupported,
+    knownFileTypes,
     isAdmin,
     loading,
     selectedFile,

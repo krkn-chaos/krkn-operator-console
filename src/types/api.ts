@@ -1316,7 +1316,7 @@ export interface FileResponse {
   filePurpose?: string;
   /** Category names assigned to this file. */
   categories?: string[];
-  /** Legacy metadata retained when updating files against older operators. */
+  /** User-defined file type (e.g. 'alerts', 'metrics'); absent when untyped. */
   fileType?: string;
 }
 
@@ -1339,6 +1339,8 @@ export interface CreateFileRequest {
   filePurpose?: string;
   /** Category names to associate with the file (optional) */
   categories?: string[];
+  /** User-defined file type (optional), e.g. 'alerts' or 'metrics'. */
+  fileType?: string;
 }
 
 /**
@@ -1372,7 +1374,7 @@ export interface UpdateFileRequest {
    * associations; send an empty array to clear them.
    */
   categories?: string[];
-  /** Preserved when editing legacy files until older operators stop requiring it. */
+  /** Replaces the file's user-defined type; omit to preserve it. */
   fileType?: string;
 }
 
@@ -1406,7 +1408,7 @@ export interface FileInfo {
   filePurpose?: string;
   /** Category names assigned to this file. */
   categories?: string[];
-  /** Legacy operator metadata preserved during updates; it is not editable in the console. */
+  /** User-defined file type (e.g. 'alerts', 'metrics'); absent when untyped. */
   fileType?: string;
 }
 
