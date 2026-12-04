@@ -63,6 +63,24 @@ export interface NodesResponse {
   nodes: string[];
 }
 
+export type ClusterResourceName = 'namespaces' | 'nodes' | 'pods' | 'services' | 'pvcs' | 'vmi' | 'serviceaccounts';
+
+export interface ClusterResourcesRequest {
+  uuid: string;
+  clusterName: string;
+  operatorName: string;
+  resource: ClusterResourceName;
+  namespace?: string;
+  allNamespaces?: boolean;
+}
+
+export interface ClusterResourcesResponse {
+  items: Array<{
+    metadata: { name: string; namespace?: string; labels?: Record<string, string> };
+    spec?: { containers?: Array<{ name: string }>; selector?: Record<string, string> };
+  }>;
+}
+
 // Target CRUD API Types
 
 export type SecretType = 'kubeconfig' | 'token' | 'credentials';
@@ -192,6 +210,11 @@ export interface BaseField {
   secret?: boolean;
   group?: string;
   mutually_excludes?: string;
+  cluster_object?: string;
+  cluster_object_format?: 'single' | 'comma' | 'list' | 'bracket_list';
+  cluster_object_namespace_variable?: string;
+  cluster_object_kind_variable?: string;
+  cluster_object_parent_variable?: string;
 }
 
 export interface StringField extends BaseField {
