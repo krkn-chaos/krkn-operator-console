@@ -13,7 +13,8 @@
  * - Automatic polling with timeout/retry
  * - Loading state with spinner support
  * - Error handling with retry capability
- * - Cleanup on unmount
+ * - Cleanup on unmount, including a target request whose creation response
+ *   raced the cancellation
  * - Supports multiple operator sources (krkn-operator, krkn-operator-acm, etc.)
  *
  * @example
@@ -249,12 +250,24 @@ export function useClusterDiscovery(): UseClusterDiscoveryResult {
     setDiscoveryUuid(null);
 
     try {
-      // Step 1: POST /api/v1/targets to get UUID
-      const response = await operatorApi.createTargetRequest({
-        signal: controller.signal,
-      });
-      if (generationRef.current !== generation || controller.signal.aborted) return;
-      if (!response.uuid) throw new Error('Target request did not return a UUID.');
+      // Step 1: POST /api/v1/targets to get UUID. The POST deliberately runs
+      // without the abort signal: once the server creates the request, its
+      // UUID must be captured even when cancellation (unmount, refresh, or a
+      // restarted discovery) races the response, so the request can be
+      // deleted instead of leaking until the backend's hourly cleanup.
+      const response = await operatorApi.createTargetRequest();
+      const cancelled =
+        generationRef.current !== generation || controller.signal.aborted;
+      if (!response.uuid) {
+        if (cancelled) return;
+        throw new Error('Target request did not return a UUID.');
+      }
+      if (cancelled) {
+        // Cancellation raced the creation response: release the request the
+        // server already created.
+        operatorApi.deleteTargetRequest(response.uuid).catch(() => {});
+        return;
+      }
 
       if (config.debugMode) {
         console.log('[useClusterDiscovery] Created target request:', response.uuid);

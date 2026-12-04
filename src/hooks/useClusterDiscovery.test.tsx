@@ -8,6 +8,7 @@ import { useClusterDiscovery } from './useClusterDiscovery';
 vi.mock('../services/operatorApi', () => ({
   operatorApi: {
     createTargetRequest: vi.fn(),
+    deleteTargetRequest: vi.fn().mockResolvedValue(undefined),
     getTargetStatus: vi.fn(),
     getClusters: vi.fn(),
   },
@@ -44,6 +45,61 @@ describe('useClusterDiscovery', () => {
       error: 'Target request did not return a UUID.',
     });
     expect(operatorApi.getTargetStatus).not.toHaveBeenCalled();
+  });
+
+  it('deletes the created target request when unmount races the creation response', async () => {
+    const creation = deferred<CreateTargetResponse>();
+    vi.mocked(operatorApi.createTargetRequest).mockReturnValueOnce(creation.promise);
+
+    const { result, unmount } = renderHook(() => useClusterDiscovery());
+    let discovery!: Promise<void>;
+    act(() => {
+      discovery = result.current.startDiscovery();
+    });
+
+    // The user leaves Settings while the creation POST is still in flight;
+    // the server still creates the request and returns its UUID.
+    unmount();
+    await act(async () => {
+      creation.resolve({ uuid: 'target-raced' });
+      await discovery;
+    });
+
+    // The raced request is released instead of leaking until the backend's
+    // hourly cleanup, and no polling starts for it.
+    expect(operatorApi.deleteTargetRequest).toHaveBeenCalledWith('target-raced');
+    expect(operatorApi.getTargetStatus).not.toHaveBeenCalled();
+  });
+
+  it('deletes the created target request when a restart races the creation response', async () => {
+    const firstCreation = deferred<CreateTargetResponse>();
+    vi.mocked(operatorApi.createTargetRequest)
+      .mockReturnValueOnce(firstCreation.promise)
+      .mockResolvedValueOnce({ uuid: 'target-second' });
+    vi.mocked(operatorApi.getTargetStatus).mockResolvedValue(200);
+    vi.mocked(operatorApi.getClusters).mockResolvedValue({ status: '200', targetData: {} });
+
+    const { result } = renderHook(() => useClusterDiscovery());
+    let first!: Promise<void>;
+    act(() => {
+      first = result.current.startDiscovery();
+    });
+
+    // A refresh restarts discovery while the first creation POST is in flight.
+    let second!: Promise<void>;
+    act(() => {
+      second = result.current.startDiscovery();
+    });
+    await act(async () => {
+      firstCreation.resolve({ uuid: 'target-first' });
+      await first;
+      await second;
+    });
+
+    // The superseded request is released; the restart's own request proceeds.
+    expect(operatorApi.deleteTargetRequest).toHaveBeenCalledWith('target-first');
+    expect(operatorApi.getTargetStatus).toHaveBeenCalledWith('target-second', expect.anything());
+    expect(operatorApi.deleteTargetRequest).not.toHaveBeenCalledWith('target-second');
   });
 
   it('stops polling and clears loading when a target-status poll rejects', async () => {
@@ -125,13 +181,9 @@ describe('useClusterDiscovery', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('aborts a pending target request and ignores its late response after reset', async () => {
+  it('deletes a pending target request whose response lands after reset', async () => {
     const pendingRequest = deferred<CreateTargetResponse>();
-    let requestSignal: AbortSignal | undefined;
-    vi.mocked(operatorApi.createTargetRequest).mockImplementation(({ signal } = {}) => {
-      requestSignal = signal;
-      return pendingRequest.promise;
-    });
+    vi.mocked(operatorApi.createTargetRequest).mockReturnValueOnce(pendingRequest.promise);
 
     const { result } = renderHook(() => useClusterDiscovery());
     let discovery: Promise<void> | undefined;
@@ -141,13 +193,15 @@ describe('useClusterDiscovery', () => {
 
     expect(result.current.isLoading).toBe(true);
     act(() => result.current.reset());
-    expect(requestSignal?.aborted).toBe(true);
 
+    // The creation POST is deliberately not aborted: the server may already
+    // have created the request, and its UUID is needed to release it.
     await act(async () => {
       pendingRequest.resolve({ uuid: 'stale-target-request' });
       await discovery;
     });
 
+    expect(operatorApi.deleteTargetRequest).toHaveBeenCalledWith('stale-target-request');
     expect(operatorApi.getTargetStatus).not.toHaveBeenCalled();
     expect(result.current).toMatchObject({
       clusters: null,
