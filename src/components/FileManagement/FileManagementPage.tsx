@@ -86,6 +86,7 @@ export function FileManagementPage() {
         mode={page.fileFormMode}
         initialData={page.selectedFile || undefined}
         categoriesSupported={page.categoriesSupported}
+        fileTypes={page.knownFileTypes}
         onClose={page.closeFileForm}
         onSuccess={page.handleFileFormSuccess}
       />
