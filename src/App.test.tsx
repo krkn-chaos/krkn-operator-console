@@ -27,6 +27,9 @@ const appMocks = vi.hoisted(() => ({
   },
 }));
 
+// Search params App should read on load; tests override per case.
+const routerState = vi.hoisted(() => ({ searchParams: new URLSearchParams() }));
+
 // Poller hooks perform network I/O on mount; stub them out.
 vi.mock('./hooks', () => ({
   useTargetPoller: vi.fn(),
@@ -51,6 +54,7 @@ vi.mock('./context/AuthContext', () => ({
 
 vi.mock('react-router-dom', () => ({
   useNavigate: () => vi.fn(),
+  useSearchParams: () => [routerState.searchParams],
 }));
 
 // handleCreateJob calls operatorApi.createTargetRequest via its proceed callback.
@@ -104,6 +108,39 @@ function renderApp() {
     </AppProvider>,
   );
 }
+
+describe('App entry deep links', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    routerState.searchParams = new URLSearchParams();
+    // App reads theme from localStorage on mount; jsdom does not expose it here.
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => store.set(k, v),
+      removeItem: (k: string) => store.delete(k),
+      clear: () => store.clear(),
+    });
+  });
+
+  it('opens Settings when loaded with ?page=settings', async () => {
+    routerState.searchParams = new URLSearchParams('page=settings&tab=workspaces');
+    renderApp();
+
+    // The entry effect dispatches NAVIGATE_TO_SETTINGS, which mounts the
+    // (stubbed) Settings page instead of the jobs list. The sidebar also
+    // shows a Settings label, so scope the query to the page content div.
+    await waitFor(() => expect(screen.getByText('Settings', { selector: 'div' })).toBeInTheDocument());
+    expect(screen.queryByText('rerun-run-1')).not.toBeInTheDocument();
+  });
+
+  it('stays on the jobs list without a page parameter', () => {
+    renderApp();
+
+    expect(screen.getByText('rerun-run-1')).toBeInTheDocument();
+    expect(screen.queryByText('Settings', { selector: 'div' })).not.toBeInTheDocument();
+  });
+});
 
 describe('App Elasticsearch navigation', () => {
   beforeEach(() => {
