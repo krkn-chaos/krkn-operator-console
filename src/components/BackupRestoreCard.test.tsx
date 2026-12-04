@@ -33,7 +33,7 @@ describe('BackupRestoreCard', () => {
   it('should render download and upload buttons', () => {
     render(<BackupRestoreCard />);
 
-    expect(screen.getByRole('button', { name: /download backup/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /download .*backup/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /upload & restore/i })).toBeInTheDocument();
   });
 
@@ -58,13 +58,14 @@ describe('BackupRestoreCard', () => {
       render(<BackupRestoreCard />);
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 
-      await user.click(screen.getByRole('button', { name: /download backup/i }));
+      await user.type(screen.getByPlaceholderText('Passphrase'), 'test-passphrase');
+      await user.click(screen.getByRole('button', { name: /download .*backup/i }));
 
       await waitFor(() => {
-        expect(backupRestoreApi.downloadBackup).toHaveBeenCalled();
+        expect(backupRestoreApi.downloadBackup).toHaveBeenCalledWith('test-passphrase', false);
         expect(mockShowSuccess).toHaveBeenCalledWith(
           'Backup Downloaded',
-          'Backup archive saved to your downloads folder.'
+          'Backup archive (encrypted) saved to your downloads folder.'
         );
       });
     });
@@ -77,7 +78,8 @@ describe('BackupRestoreCard', () => {
       render(<BackupRestoreCard />);
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 
-      await user.click(screen.getByRole('button', { name: /download backup/i }));
+      await user.type(screen.getByPlaceholderText('Passphrase'), 'test-passphrase');
+      await user.click(screen.getByRole('button', { name: /download .*backup/i }));
 
       await waitFor(() => {
         expect(mockShowError).toHaveBeenCalledWith(
@@ -85,6 +87,22 @@ describe('BackupRestoreCard', () => {
           'Backup failed: no resources'
         );
       });
+    });
+
+    it('should reject a short encryption passphrase before downloading', async () => {
+      render(<BackupRestoreCard />);
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+      await user.type(screen.getByPlaceholderText('Passphrase'), 'short-pass');
+      await user.click(screen.getByRole('button', { name: /download encrypted backup/i }));
+
+      await waitFor(() => {
+        expect(mockShowError).toHaveBeenCalledWith(
+          'Invalid Passphrase',
+          'Passphrase must be at least 15 characters.'
+        );
+      });
+      expect(backupRestoreApi.downloadBackup).not.toHaveBeenCalled();
     });
 
     it('should disable upload button while downloading', async () => {
@@ -96,7 +114,8 @@ describe('BackupRestoreCard', () => {
       render(<BackupRestoreCard />);
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 
-      await user.click(screen.getByRole('button', { name: /download backup/i }));
+      await user.type(screen.getByPlaceholderText('Passphrase'), 'test-passphrase');
+      await user.click(screen.getByRole('button', { name: /download .*backup/i }));
 
       expect(screen.getByRole('button', { name: /upload & restore/i })).toBeDisabled();
 
@@ -318,6 +337,132 @@ describe('BackupRestoreCard', () => {
       await waitFor(() => {
         expect(mockShowError).toHaveBeenCalledWith('Restore Failed', 'Archive corrupt');
       });
+    });
+
+    it('should default to encrypted downloads', () => {
+      render(<BackupRestoreCard />);
+      expect(screen.getByLabelText('Encrypt backup (recommended)')).toBeChecked();
+      expect(screen.getByRole('button', { name: /download encrypted backup/i })).toBeInTheDocument();
+    });
+
+    it('should pass passphrase to downloadBackup API', async () => {
+      vi.mocked(backupRestoreApi.downloadBackup).mockResolvedValue();
+
+      render(<BackupRestoreCard />);
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+      const passphraseInput = screen.getByPlaceholderText('Passphrase');
+      await user.type(passphraseInput, 'test-passphrase');
+      await user.click(screen.getByRole('button', { name: /download encrypted backup/i }));
+
+      await waitFor(() => {
+        expect(backupRestoreApi.downloadBackup).toHaveBeenCalledWith('test-passphrase', false);
+      });
+    });
+
+    it('should require an explicit opt-out for an unencrypted backup', async () => {
+      vi.mocked(backupRestoreApi.downloadBackup).mockResolvedValue();
+
+      render(<BackupRestoreCard />);
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+      await user.click(screen.getByLabelText('Encrypt backup (recommended)'));
+      await user.click(screen.getByRole('button', { name: /download unencrypted backup/i }));
+
+      await waitFor(() => {
+        expect(backupRestoreApi.downloadBackup).toHaveBeenCalledWith(undefined, true);
+        expect(mockShowSuccess).toHaveBeenCalledWith(
+          'Backup Downloaded',
+          'Backup archive (unencrypted) saved to your downloads folder.'
+        );
+      });
+    });
+
+    it('should clear restore passphrase when modal opens', async () => {
+      render(<BackupRestoreCard />);
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+      await user.click(screen.getByRole('button', { name: /upload & restore/i }));
+
+      await waitFor(() => {
+        const restorePassInput = screen.getByLabelText(/Passphrase \(required for encrypted/i);
+        expect(restorePassInput).toHaveValue('');
+      });
+    });
+
+    it('should pass passphrase to uploadRestore API', async () => {
+      vi.mocked(backupRestoreApi.uploadRestore).mockResolvedValue({
+        jobId: 'restore-enc',
+        status: 'in_progress',
+      });
+      vi.mocked(backupRestoreApi.getRestoreStatus).mockResolvedValue({
+        jobId: 'restore-enc',
+        status: 'completed',
+      });
+
+      render(<BackupRestoreCard />);
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+      await user.click(screen.getByRole('button', { name: /upload & restore/i }));
+
+      const fileInput = screen.getByTestId('restore-file-input');
+      await user.upload(fileInput, createTestFile('backup.tar.gz.enc'));
+
+      await waitFor(() => {
+        const restorePassInputs = screen.getAllByPlaceholderText('Passphrase');
+        const restorePassInput = restorePassInputs[restorePassInputs.length - 1];
+        expect(restorePassInput).toBeInTheDocument();
+      });
+
+      const restorePassInputs = screen.getAllByPlaceholderText('Passphrase');
+      const restorePassInput = restorePassInputs[restorePassInputs.length - 1];
+      await user.type(restorePassInput, 'decrypt-passphrase');
+
+      const confirmButtons = screen.getAllByRole('button', { name: /upload & restore/i });
+      await user.click(confirmButtons[confirmButtons.length - 1]);
+
+      await waitFor(() => {
+        expect(backupRestoreApi.uploadRestore).toHaveBeenCalledWith(
+          expect.any(File),
+          'decrypt-passphrase',
+          false
+        );
+      });
+    });
+
+    it('should pass the explicit plaintext opt-out to uploadRestore API', async () => {
+      vi.mocked(backupRestoreApi.uploadRestore).mockResolvedValue({
+        jobId: 'restore-plain',
+        status: 'in_progress',
+      });
+
+      render(<BackupRestoreCard />);
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+      await user.click(screen.getByRole('button', { name: /upload & restore/i }));
+      await user.upload(screen.getByTestId('restore-file-input'), createTestFile());
+      await user.click(screen.getByLabelText('Allow unencrypted restore (unsafe)'));
+
+      const confirmButtons = screen.getAllByRole('button', { name: /upload & restore/i });
+      await user.click(confirmButtons[confirmButtons.length - 1]);
+
+      await waitFor(() => {
+        expect(backupRestoreApi.uploadRestore).toHaveBeenCalledWith(
+          expect.any(File),
+          undefined,
+          true
+        );
+      });
+    });
+
+    it('should accept encrypted .tar.gz.enc files in restore file input', async () => {
+      render(<BackupRestoreCard />);
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+      await user.click(screen.getByRole('button', { name: /upload & restore/i }));
+
+      const fileInput = screen.getByTestId('restore-file-input');
+      expect(fileInput).toHaveAttribute('accept', '.tar.gz,.tar.gz.enc');
     });
 
     it('should stop polling on unmount', async () => {

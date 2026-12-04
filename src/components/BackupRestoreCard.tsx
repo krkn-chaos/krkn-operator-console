@@ -10,9 +10,11 @@ import {
   ModalVariant,
   Alert,
   AlertVariant,
+  Checkbox,
   Spinner,
   Split,
   SplitItem,
+  TextInput,
 } from '@patternfly/react-core';
 import { DownloadIcon, UploadIcon } from '@patternfly/react-icons';
 import { useNotifications } from '../hooks/useNotifications';
@@ -25,6 +27,21 @@ function formatBytes(bytes: number): string {
   const sizes = ['B', 'KB', 'MB', 'GB'];
   const i = Math.floor(Math.log(bytes) / Math.log(k));
   return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
+}
+
+const MIN_PASSPHRASE_LENGTH = 15;
+const MAX_PASSPHRASE_LENGTH = 1024;
+
+function validatePassphrase(value: string): string | null {
+  if (!value.trim()) return 'Passphrase must not be empty.';
+  const length = Array.from(value).length;
+  if (length < MIN_PASSPHRASE_LENGTH) {
+    return `Passphrase must be at least ${MIN_PASSPHRASE_LENGTH} characters.`;
+  }
+  if (length > MAX_PASSPHRASE_LENGTH) {
+    return `Passphrase must not exceed ${MAX_PASSPHRASE_LENGTH} characters.`;
+  }
+  return null;
 }
 
 /**
@@ -44,6 +61,10 @@ export function BackupRestoreCard() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [restoreStatus, setRestoreStatus] = useState<RestoreResponse | null>(null);
+  const [backupPassphrase, setBackupPassphrase] = useState('');
+  const [encryptBackup, setEncryptBackup] = useState(true);
+  const [restorePassphrase, setRestorePassphrase] = useState('');
+  const [allowUnencryptedRestore, setAllowUnencryptedRestore] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pollAbortRef = useRef<AbortController | null>(null);
 
@@ -54,10 +75,25 @@ export function BackupRestoreCard() {
   }, []);
 
   const handleDownloadBackup = async () => {
+    if (encryptBackup && !backupPassphrase.trim()) {
+      showError('Encryption Required', 'Enter a passphrase or uncheck encryption to explicitly allow a plaintext backup.');
+      return;
+    }
+    if (encryptBackup) {
+      const passphraseError = validatePassphrase(backupPassphrase);
+      if (passphraseError) {
+        showError('Invalid Passphrase', passphraseError);
+        return;
+      }
+    }
     setIsDownloading(true);
     try {
-      await backupRestoreApi.downloadBackup();
-      showSuccess('Backup Downloaded', 'Backup archive saved to your downloads folder.');
+      await backupRestoreApi.downloadBackup(
+        encryptBackup ? backupPassphrase : undefined,
+        !encryptBackup
+      );
+      const suffix = encryptBackup ? ' (encrypted)' : ' (unencrypted)';
+      showSuccess('Backup Downloaded', `Backup archive${suffix} saved to your downloads folder.`);
     } catch (error) {
       showError(
         'Backup Failed',
@@ -75,6 +111,8 @@ export function BackupRestoreCard() {
 
   const handleOpenRestoreModal = () => {
     setSelectedFile(null);
+    setRestorePassphrase('');
+    setAllowUnencryptedRestore(false);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
@@ -118,9 +156,20 @@ export function BackupRestoreCard() {
 
   const handleRestoreConfirm = async () => {
     if (!selectedFile) return;
+    if (restorePassphrase) {
+      const passphraseError = validatePassphrase(restorePassphrase);
+      if (passphraseError) {
+        showError('Invalid Passphrase', passphraseError);
+        return;
+      }
+    }
     setIsUploading(true);
     try {
-      const response = await backupRestoreApi.uploadRestore(selectedFile);
+      const response = await backupRestoreApi.uploadRestore(
+        selectedFile,
+        restorePassphrase || undefined,
+        allowUnencryptedRestore
+      );
       setIsRestoreModalOpen(false);
       setSelectedFile(null);
       setRestoreStatus(response);
@@ -162,6 +211,41 @@ export function BackupRestoreCard() {
             </FlexItem>
 
             <FlexItem>
+              <Checkbox
+                id="encrypt-backup"
+                label="Encrypt backup (recommended)"
+                isChecked={encryptBackup}
+                onChange={(_event, checked) => {
+                  setEncryptBackup(checked);
+                  if (!checked) setBackupPassphrase('');
+                }}
+                isDisabled={isDownloading || isUploading}
+              />
+              {!encryptBackup && (
+                <Alert variant={AlertVariant.warning} title="Unencrypted backup" isInline isPlain>
+                  This backup will contain sensitive data without encryption. Store it securely.
+                </Alert>
+              )}
+              <label htmlFor="backup-passphrase" style={{ display: 'block', margin: '0.75rem 0 0.5rem', fontWeight: 600 }}>
+                Encryption passphrase
+              </label>
+              <TextInput
+                id="backup-passphrase"
+                type="password"
+                placeholder="Passphrase"
+                value={backupPassphrase}
+                onChange={(_event, value) => setBackupPassphrase(value)}
+                isDisabled={!encryptBackup || isDownloading || isUploading}
+                style={{ maxWidth: '300px' }}
+              />
+              {encryptBackup && (
+                <small style={{ display: 'block', marginTop: '0.5rem' }}>
+                  Use at least {MIN_PASSPHRASE_LENGTH} characters. Spaces and long passphrases are allowed.
+                </small>
+              )}
+            </FlexItem>
+
+            <FlexItem>
               <Split hasGutter>
                 <SplitItem>
                   <Button
@@ -171,7 +255,7 @@ export function BackupRestoreCard() {
                     isLoading={isDownloading}
                     isDisabled={isUploading}
                   >
-                    Download Backup
+                    {encryptBackup ? 'Download Encrypted Backup' : 'Download Unencrypted Backup'}
                   </Button>
                 </SplitItem>
                 <SplitItem>
@@ -244,7 +328,7 @@ export function BackupRestoreCard() {
               id="restore-file"
               ref={fileInputRef}
               type="file"
-              accept=".tar.gz,.gz"
+              accept=".tar.gz,.tar.gz.enc"
               onChange={handleFileChange}
               disabled={isUploading}
               data-testid="restore-file-input"
@@ -253,6 +337,36 @@ export function BackupRestoreCard() {
               <small style={{ display: 'block', marginTop: '0.5rem', color: 'var(--pf-v5-global--Color--200)' }}>
                 Selected: {selectedFile.name} ({formatBytes(selectedFile.size)})
               </small>
+            )}
+          </FlexItem>
+          <FlexItem>
+            <label htmlFor="restore-passphrase" style={{ display: 'block', marginBottom: '0.5rem', fontWeight: 600 }}>
+              Passphrase (required for encrypted archives)
+            </label>
+            <TextInput
+              id="restore-passphrase"
+              type="password"
+              placeholder="Passphrase"
+              value={restorePassphrase}
+              onChange={(_event, value) => setRestorePassphrase(value)}
+              isDisabled={isUploading}
+            />
+            <small style={{ display: 'block', marginTop: '0.5rem' }}>
+              When provided, the passphrase must be at least {MIN_PASSPHRASE_LENGTH} characters.
+            </small>
+          </FlexItem>
+          <FlexItem>
+            <Checkbox
+              id="allow-unencrypted-restore"
+              label="Allow unencrypted restore (unsafe)"
+              isChecked={allowUnencryptedRestore}
+              onChange={(_event, checked) => setAllowUnencryptedRestore(checked)}
+              isDisabled={isUploading}
+            />
+            {allowUnencryptedRestore && (
+              <Alert variant={AlertVariant.warning} title="Unencrypted restore enabled" isInline isPlain>
+                Only enable this for a trusted plaintext archive.
+              </Alert>
             )}
           </FlexItem>
         </Flex>

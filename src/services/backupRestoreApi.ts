@@ -16,11 +16,25 @@ class BackupRestoreApi extends BaseApiClient {
   }
 
   /**
-   * Creates a backup and triggers a browser file download.
-   * POST /backup returns binary tar.gz streamed directly to the client.
+   * Creates an encrypted backup and triggers a browser file download.
+   * Plaintext output is only enabled with an explicit opt-out.
+   *
+   * @example
+   * // Encrypted backup
+   * await backupRestoreApi.downloadBackup('my-secret-passphrase');
+   *
+   * // Explicit plaintext opt-out
+   * await backupRestoreApi.downloadBackup(undefined, true);
    */
-  async downloadBackup(): Promise<void> {
-    const response = await this.fetch('/backup', { method: 'POST' });
+  async downloadBackup(passphrase?: string, allowUnencrypted = false): Promise<void> {
+    const headers: Record<string, string> = {};
+    if (passphrase) {
+      headers['X-Backup-Passphrase'] = btoa(new TextEncoder().encode(passphrase).reduce((s, b) => s + String.fromCharCode(b), ''));
+    }
+    if (allowUnencrypted) {
+      headers['X-Backup-Allow-Unencrypted'] = 'true';
+    }
+    const response = await this.fetch('/backup', { method: 'POST', headers });
 
     if (!response.ok) {
       let message = `HTTP ${response.status}: ${response.statusText}`;
@@ -33,7 +47,7 @@ class BackupRestoreApi extends BaseApiClient {
 
     const blob = await response.blob();
     const disposition = response.headers.get('Content-Disposition');
-    const filename = disposition?.match(/filename="(.+)"/)?.[1] || 'krkn-backup.tar.gz';
+    const filename = disposition?.match(/filename="(.+)"/)?.[1] || 'krkn-backup.tar.gz.enc';
 
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -48,14 +62,33 @@ class BackupRestoreApi extends BaseApiClient {
   /**
    * Uploads a backup archive and starts an async restore.
    * POST /restore with multipart/form-data, field name "backup".
+   * Encrypted archives require the passphrase. Plaintext archives require an
+   * explicit opt-out.
+   *
+   * @example
+   * // Encrypted restore
+   * const resp = await backupRestoreApi.uploadRestore(encFile, 'my-secret-passphrase');
+   * console.log(resp.jobId, resp.status);
+   *
+   * // Explicit plaintext opt-out
+   * const resp = await backupRestoreApi.uploadRestore(file, undefined, true);
    */
-  async uploadRestore(file: File): Promise<RestoreResponse> {
+  async uploadRestore(file: File, passphrase?: string, allowUnencrypted = false): Promise<RestoreResponse> {
     const formData = new FormData();
     formData.append('backup', file);
+
+    const headers: Record<string, string> = {};
+    if (passphrase) {
+      headers['X-Backup-Passphrase'] = btoa(new TextEncoder().encode(passphrase).reduce((s, b) => s + String.fromCharCode(b), ''));
+    }
+    if (allowUnencrypted) {
+      headers['X-Backup-Allow-Unencrypted'] = 'true';
+    }
 
     const response = await this.fetch('/restore', {
       method: 'POST',
       body: formData,
+      headers,
     });
 
     if (!response.ok) {
