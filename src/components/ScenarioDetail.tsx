@@ -21,21 +21,21 @@ import { Table, Thead, Tbody, Tr, Th, Td } from '@patternfly/react-table';
 import { useAppContext } from '../context/AppContext';
 import { DynamicFormBuilder } from './DynamicFormBuilder';
 import { ClusterConflictWarning } from './ClusterConflictWarning';
-import { FileSelector } from './FileSelector';
 import { WorkspaceSelector } from './WorkspaceSelector';
 import { workspacesApi } from '../services/workspacesApi';
+import type { SharedFileCatalog } from './ManagedFileField';
 import { ScenarioParameterSections } from './ScenarioParameterSections';
 import { operatorApi } from '../services/operatorApi';
 import { elasticsearchApi } from '../services/elasticsearchApi';
 import { cloudCredentialsApi } from '../services/cloudCredentialsApi';
 import { hasCloudFields, isCloudEnvVar, getCloudDisabledFields, resolveCloudTypeForProvider, resolveEffectiveCloudType, filterScenarioFieldsByCloudType, filterFieldsByCloudType } from '../utils/cloudProviderUtils';
-import { getFieldPreviewDisplayValue } from '../utils/fieldUtils';
+import { getFieldPreviewDisplayValue, getManagedFileDisplayValue } from '../utils/fieldUtils';
 import { runOnEnterFromFormControl } from '../utils/keyboard';
 import { useSignatureVerification } from '../hooks/useSignatureVerification';
 import { useVisibleCategories } from '../hooks/useVisibleCategories';
 import { CategoryMultiSelect } from './CategoryMultiSelect';
 
-import type { ScenarioFormValues, ScenariosRequest, TouchedFields, ScenarioRunRequest, ScenarioFileMount, ScenarioRunState, StringField, ElasticsearchConfig, ScenarioReference, CloudCredential, SignatureStatus, ClustersResponse } from '../types/api';
+import type { ScenarioFormValues, ScenariosRequest, TouchedFields, ScenarioRunRequest, ScenarioFileMount, FileReference, ScenarioRunState, StringField, ElasticsearchConfig, ScenarioReference, CloudCredential, SignatureStatus, ClustersResponse } from '../types/api';
 import { createScenarioReference } from '../utils/scenarioReference';
 
 const readFileAsBase64 = (file: File): Promise<string> =>
@@ -113,10 +113,7 @@ export function ScenarioDetail({ scenarioName, registryConfig }: ScenarioDetailP
     setWorkspace(rerunWorkspace ?? undefined);
     setRollbackEnabled(rerunRollbackEnabled);
   }, [rerunWorkspace, rerunRollbackEnabled]);
-  const [fileReferences, setFileReferences] = useState<import('../types/api').FileReference[]>([]);
   const [availableFiles, setAvailableFiles] = useState<import('../types/api').FileInfo[]>([]);
-  const [hasPendingFileInput, setHasPendingFileInput] = useState(false);
-  const [isPendingFileModalOpen, setIsPendingFileModalOpen] = useState(false);
   const [customRunName, setCustomRunName] = useState('');
   const [showCancelConfirmation, setShowCancelConfirmation] = useState(false);
   const [digestCopyStatus, setDigestCopyStatus] = useState<'success' | 'error' | null>(null);
@@ -187,19 +184,42 @@ export function ScenarioDetail({ scenarioName, registryConfig }: ScenarioDetailP
   }, [registryConfig, rerunScenario, state.scenarios]);
   const [enableResiliencyScore, setEnableResiliencyScore] = useState(false);
 
-  // Load available files for file reference mapping
+  // Load available files once. This catalog is shared with every managed-file
+  // dropdown in the form, so the list the user selects from is the list
+  // submission validates against.
+  const [filesLoading, setFilesLoading] = useState(true);
+  const [filesError, setFilesError] = useState<string | null>(null);
   useEffect(() => {
+    let mounted = true;
     async function loadFiles() {
       try {
         const response = await operatorApi.getAvailableFiles();
-        setAvailableFiles(response.files || []);
+        if (mounted) {
+          setAvailableFiles(response.files || []);
+          setFilesError(null);
+        }
       } catch (err) {
-        // Silently fail - file references will show fileId instead of fileName
-        console.error('[ScenarioDetail] Failed to load available files:', err);
+        if (mounted) {
+          // File references will show fileId instead of fileName; the shared
+          // dropdowns surface the error to the user.
+          setFilesError(err instanceof Error ? err.message : 'Failed to load managed files');
+          console.error('[ScenarioDetail] Failed to load available files:', err);
+        }
+      } finally {
+        if (mounted) {
+          setFilesLoading(false);
+        }
       }
     }
     loadFiles();
+    return () => {
+      mounted = false;
+    };
   }, []);
+  const sharedFiles = useMemo<SharedFileCatalog>(
+    () => ({ files: availableFiles, loading: filesLoading, error: filesError }),
+    [availableFiles, filesLoading, filesError],
+  );
 
   const [esConfigs, setEsConfigs] = useState<ElasticsearchConfig[]>([]);
   const [selectedEsConfigName, setSelectedEsConfigName] = useState('');
@@ -467,6 +487,16 @@ export function ScenarioDetail({ scenarioName, registryConfig }: ScenarioDetailP
         return;
       }
 
+      // A managed-file selection that is no longer in the shared catalog must
+      // block submission with an actionable message, not be silently dropped.
+      if (field.type === 'file') {
+        const selection = scenarioFormValues?.[field.variable];
+        if (typeof selection === 'string' && selection !== '' && !availableFiles.some(f => f.fileId === selection)) {
+          errors.push(`${field.short_description}: the selected managed file is no longer available. Choose a file or use the default.`);
+          return;
+        }
+      }
+
       if (field.type === 'string') {
         const stringField = field as StringField;
         if (stringField.validator && typeof value === 'string' && value !== '') {
@@ -486,10 +516,6 @@ export function ScenarioDetail({ scenarioName, registryConfig }: ScenarioDetailP
   };
 
   const handlePreview = () => {
-    if (hasPendingFileInput) {
-      setIsPendingFileModalOpen(true);
-      return;
-    }
     void proceedToPreview();
   };
 
@@ -678,6 +704,7 @@ export function ScenarioDetail({ scenarioName, registryConfig }: ScenarioDetailP
 
       const environment: { [key: string]: string } = {};
       const files: ScenarioFileMount[] = [];
+      const resolvedFileReferences: FileReference[] = [];
 
       for (const field of scenarioDetail.fields) {
         if (field.type === 'group') continue;
@@ -691,8 +718,16 @@ export function ScenarioDetail({ scenarioName, registryConfig }: ScenarioDetailP
         }
 
         if (field.type === 'file') {
-          if (value && value instanceof File) {
-            files.push({ name: value.name, content: await readFileAsBase64(value) });
+          // The dropdown shares this component's catalog, so a string value is
+          // a selection the user made against the same list submission sees;
+          // stale selections are rejected by validateForm before we get here.
+          const fileId = typeof value === 'string' && value !== '' ? value : '';
+          if (fileId && field.mount_path) {
+            resolvedFileReferences.push({ fileId, mountPath: field.mount_path });
+            environment[field.variable] = field.mount_path;
+          } else if (field.default) {
+            // No managed selection: keep the schema's in-container default.
+            environment[field.variable] = field.default;
           }
         } else if (field.type === 'file_base64') {
           if (value && value instanceof File) {
@@ -715,12 +750,13 @@ export function ScenarioDetail({ scenarioName, registryConfig }: ScenarioDetailP
           const value = globalFormValues[field.variable];
 
           if (field.type === 'file') {
-            if (value && value instanceof File) {
-              files.push({
-                name: value.name,
-                content: await readFileAsBase64(value),
-                mountPath: field.mount_path,
-              });
+            const fileId = typeof value === 'string' && value !== '' ? value : '';
+            if (fileId && field.mount_path) {
+              resolvedFileReferences.push({ fileId, mountPath: field.mount_path });
+              environment[field.variable] = field.mount_path;
+            } else if (field.default) {
+              // Mirror the main-field behavior: no selection keeps the default.
+              environment[field.variable] = field.default;
             }
           } else if (field.type === 'file_base64') {
             if (value && value instanceof File) {
@@ -772,7 +808,7 @@ export function ScenarioDetail({ scenarioName, registryConfig }: ScenarioDetailP
         kubeconfigPath: rerunKubeconfigPath ?? '/home/krkn/.kube/config',
         environment,
         files: files.length > 0 ? files : undefined,
-        fileReferences: fileReferences.length > 0 ? fileReferences : undefined,
+        fileReferences: resolvedFileReferences.length > 0 ? resolvedFileReferences : undefined,
         workspace,
         rollbackEnabled,
         customRunName: customRunName.trim() || undefined,
@@ -814,11 +850,6 @@ export function ScenarioDetail({ scenarioName, registryConfig }: ScenarioDetailP
 
   const handleKeyboardRunScenario = () => {
     if (isSubmitting || submissionLock.current) return;
-
-    if (hasPendingFileInput) {
-      setIsPendingFileModalOpen(true);
-      return;
-    }
 
     if (!validateForm()) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -996,41 +1027,6 @@ export function ScenarioDetail({ scenarioName, registryConfig }: ScenarioDetailP
         </Alert>
       )}
 
-      {/* Pending File Warning Modal */}
-      <Modal
-        variant={ModalVariant.small}
-        title="Pending file not added"
-        titleIconVariant={ExclamationTriangleIcon}
-        isOpen={isPendingFileModalOpen}
-        onClose={() => setIsPendingFileModalOpen(false)}
-        actions={[
-          <Button
-            key="continue"
-            variant="primary"
-            onClick={() => {
-              setIsPendingFileModalOpen(false);
-              void proceedToPreview();
-            }}
-          >
-            Continue without adding
-          </Button>,
-          <Button
-            key="cancel"
-            variant="link"
-            onClick={() => setIsPendingFileModalOpen(false)}
-          >
-            Go back
-          </Button>,
-        ]}
-      >
-        <p>
-          You have selected a file in the Managed Files section but you haven&apos;t clicked
-          the <strong>&laquo;Add&raquo;</strong> button yet. The file will <strong>not</strong> be
-          included in the run unless you go back and click <strong>&laquo;Add&raquo;</strong> to
-          confirm it.
-        </p>
-      </Modal>
-
       {!showPreview ? (
         <>
           {/* Parameters Section */}
@@ -1043,6 +1039,7 @@ export function ScenarioDetail({ scenarioName, registryConfig }: ScenarioDetailP
                   values={scenarioFormValues || {}}
                   onChange={handleFormChange}
                   disabledFields={cloudDisabledFields}
+                  sharedFiles={sharedFiles}
                 />
               ) : (
                 <Alert variant="info" isInline isPlain title="No required parameters">
@@ -1082,22 +1079,6 @@ export function ScenarioDetail({ scenarioName, registryConfig }: ScenarioDetailP
             </CardBody>
           </Card>
 
-          {/* File References Section */}
-          <Card style={{ marginTop: '1.5rem' }}>
-            <CardTitle>Managed Files</CardTitle>
-            <CardBody>
-              <div style={{ marginBottom: '1rem', fontSize: '0.875rem', color: 'var(--pf-v5-global--Color--200)' }}>
-                Select centrally-managed files to mount in the scenario container.
-                The mount path must include the full file path (folder + filename), e.g., <code>/etc/config/file.yaml</code>.
-              </div>
-              <FileSelector
-                value={fileReferences}
-                onChange={setFileReferences}
-                onPendingChange={setHasPendingFileInput}
-              />
-            </CardBody>
-          </Card>
-
           <ScenarioParameterSections
             optionalFields={optionalFields}
             formValues={scenarioFormValues || {}}
@@ -1123,6 +1104,7 @@ export function ScenarioDetail({ scenarioName, registryConfig }: ScenarioDetailP
             onSelectCloudCredential={applyCloudCredential}
             appliedCloudCredName={appliedCloudCredName}
             activeCloudType={effectiveCloudType}
+            sharedFiles={sharedFiles}
           />
 
           {/* Preview Button */}
@@ -1157,10 +1139,16 @@ export function ScenarioDetail({ scenarioName, registryConfig }: ScenarioDetailP
                 <Tbody>
                   {previewScenarioFields.map((field) => {
                     const value = scenarioFormValues?.[field.variable];
-                    const displayValue = getFieldPreviewDisplayValue(field, value, {
-                      appliedCloudCredName,
-                      appliedEsConfigName,
-                    });
+                    const displayValue = getFieldPreviewDisplayValue(
+                      field,
+                      field.type === 'file'
+                        ? getManagedFileDisplayValue(value, availableFiles)
+                        : value,
+                      {
+                        appliedCloudCredName,
+                        appliedEsConfigName,
+                      }
+                    );
 
                     return (
                       <Tr key={field.variable}>
@@ -1194,10 +1182,16 @@ export function ScenarioDetail({ scenarioName, registryConfig }: ScenarioDetailP
                         cloudFilterOptions
                       ).map((field) => {
                         const value = globalFormValues?.[field.variable];
-                        const displayValue = getFieldPreviewDisplayValue(field, value, {
-                          appliedCloudCredName,
-                          appliedEsConfigName,
-                        });
+                        const displayValue = getFieldPreviewDisplayValue(
+                          field,
+                          field.type === 'file'
+                            ? getManagedFileDisplayValue(value, availableFiles)
+                            : value,
+                          {
+                            appliedCloudCredName,
+                            appliedEsConfigName,
+                          }
+                        );
 
                         return (
                           <Tr key={field.variable}>
@@ -1206,33 +1200,6 @@ export function ScenarioDetail({ scenarioName, registryConfig }: ScenarioDetailP
                             </Td>
                             <Td>{field.short_description}</Td>
                             <Td style={{ fontFamily: 'monospace' }}>{displayValue}</Td>
-                          </Tr>
-                        );
-                      })}
-                    </Tbody>
-                  </Table>
-                </>
-              )}
-
-              {/* File References Preview */}
-              {fileReferences.length > 0 && (
-                <>
-                  <div style={{ marginTop: '2rem', marginBottom: '1rem', fontWeight: 'bold' }}>Managed Files</div>
-                  <Table variant="compact" borders={true}>
-                    <Thead>
-                      <Tr>
-                        <Th width={50}>File</Th>
-                        <Th width={50}>Mount Path</Th>
-                      </Tr>
-                    </Thead>
-                    <Tbody>
-                      {fileReferences.map((ref, index) => {
-                        const file = availableFiles.find(f => f.fileId === ref.fileId);
-                        const displayName = file?.fileName || ref.fileId;
-                        return (
-                          <Tr key={index}>
-                            <Td style={{ fontFamily: 'monospace' }}>{displayName}</Td>
-                            <Td style={{ fontFamily: 'monospace' }}>{ref.mountPath}</Td>
                           </Tr>
                         );
                       })}

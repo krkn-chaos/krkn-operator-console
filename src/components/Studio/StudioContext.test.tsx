@@ -18,7 +18,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { ReactNode } from 'react';
 import { StudioProvider, useStudioContext, buildGraph } from './StudioContext';
-import type { StudioWorkflow, StudioNode, StudioEdge } from '../../types/api';
+import type { StudioWorkflow, StudioNode, StudioEdge, ScenarioFormValues } from '../../types/api';
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -1308,6 +1308,69 @@ describe('StudioContext', () => {
 
       const graph = buildGraph(wf);
       expect(graph['env-node'].env).toEqual({ KEY: 'val', GLOBAL_KEY: 'global_val' });
+    });
+
+    it('maps managed-file selections to env mount paths and volume entries', () => {
+      // A selected fileId must never reach the operator as a bare env value:
+      // the export writes the mount path to env and a volume entry to mount it.
+      const node = makeConfiguredNode('file-node');
+      node.config!.scenarioFormValues = {
+        ALERTS_PATH: 'alerts-file',
+        KEY: 'val',
+      };
+      node.config!.fileMounts = {
+        ALERTS_PATH: { fileId: 'alerts-file', mountPath: '/home/krkn/alerts.yaml' },
+      };
+      const wf: StudioWorkflow = {
+        nodes: [node],
+        edges: [],
+        nextNodeNumber: 2,
+      };
+
+      const graph = buildGraph(wf);
+      expect(graph['file-node'].env).toEqual({
+        ALERTS_PATH: '/home/krkn/alerts.yaml',
+        KEY: 'val',
+      });
+      expect(graph['file-node'].volumes).toEqual({
+        'alerts-file': '/home/krkn/alerts.yaml',
+      });
+    });
+
+    it('merges managed-file mounts with legacy volume entries', () => {
+      const node = makeConfiguredNode('mixed-volumes-node');
+      node.config!.volumes = { 'legacy-file': '/mnt/legacy' };
+      node.config!.fileMounts = {
+        METRICS_PATH: { fileId: 'metrics-file', mountPath: '/home/krkn/metrics.yaml' },
+      };
+      const wf: StudioWorkflow = {
+        nodes: [node],
+        edges: [],
+        nextNodeNumber: 2,
+      };
+
+      const graph = buildGraph(wf);
+      expect(graph['mixed-volumes-node'].volumes).toEqual({
+        'legacy-file': '/mnt/legacy',
+        'metrics-file': '/home/krkn/metrics.yaml',
+      });
+    });
+
+    it('omits undefined form values instead of stringifying them', () => {
+      // "Use default" removes the key; a stale undefined must not become
+      // the string "undefined" in the exported environment.
+      const node = makeConfiguredNode('undefined-node');
+      // Stale state can hold an explicit undefined; cast because the form
+      // values type models "use default" as an absent key.
+      node.config!.scenarioFormValues = { KEY: 'val', OPTIONAL: undefined } as unknown as ScenarioFormValues;
+      const wf: StudioWorkflow = {
+        nodes: [node],
+        edges: [],
+        nextNodeNumber: 2,
+      };
+
+      const graph = buildGraph(wf);
+      expect(graph['undefined-node'].env).toEqual({ KEY: 'val' });
     });
 
     it('exports the workspace and rollback setting from a configured node', () => {

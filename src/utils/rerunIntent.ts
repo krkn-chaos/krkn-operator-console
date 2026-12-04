@@ -22,5 +22,6 @@ export function buildRerunIntent(
     categories: config.categories,
     workspace: config.workspace,
     rollbackEnabled: config.rollbackEnabled,
+    ...(config.fileReferences?.length ? { fileReferences: config.fileReferences } : {}),
   };
 }

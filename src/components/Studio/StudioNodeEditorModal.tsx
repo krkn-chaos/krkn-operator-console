@@ -16,7 +16,7 @@ import { ScenarioConfigStep } from './ScenarioConfigStep';
 import { NodeMetadataStep } from './NodeMetadataStep';
 import { useStudioContext } from './StudioContext';
 import { useScenariosFetch } from '../../hooks';
-import type { StudioNode, ScenariosRequest, ScenarioFormValues, TouchedFields, SignatureStatus } from '../../types/api';
+import type { StudioNode, ScenariosRequest, ScenarioFormValues, TouchedFields, SignatureStatus, StudioNodeFileMounts } from '../../types/api';
 
 interface StudioNodeEditorModalProps {
   isOpen: boolean;
@@ -60,13 +60,14 @@ function StudioNodeEditorModalComponent({
   const [workspace, setWorkspace] = useState<import('../../types/api').WorkspaceSelection | undefined>();
   const [rollbackEnabled, setRollbackEnabled] = useState(false);
   const [volumes, setVolumes] = useState<{ [fileId: string]: string }>({});
+  // Managed-file selections (variable → fileId + mountPath), reported by the
+  // scenario config step so saved nodes mount their file fields.
+  const [fileMounts, setFileMounts] = useState<StudioNodeFileMounts>({});
   const [resiliencyWeight, setResiliencyWeight] = useState(1);
 
   // Step 4: Node metadata
   const [newNodeId, setNewNodeId] = useState<string>('');
   const [nodeIdError, setNodeIdError] = useState<string | undefined>(undefined);
-  const [hasPendingFileInput, setHasPendingFileInput] = useState(false);
-  const [pendingFileWarningShown, setPendingFileWarningShown] = useState(false);
   const [validationWarnings, setValidationWarnings] = useState<string[]>([]);
 
   // Track if we've initialized to prevent repeated initialization
@@ -107,6 +108,7 @@ function StudioNodeEditorModalComponent({
       setGlobalTouchedFields(node.config.globalTouchedFields || {});
       setCloudCredentialRef(node.config.cloudCredentialRef || '');
       setVolumes(node.config.volumes || {});
+      setFileMounts(node.config.fileMounts || {});
       setWorkspace(node.config.workspace);
       setRollbackEnabled(node.config.rollbackEnabled ?? false);
       setResiliencyWeight(node.config.resiliencyWeight ?? 1);
@@ -125,6 +127,7 @@ function StudioNodeEditorModalComponent({
       setGlobalTouchedFields({});
       setCloudCredentialRef('');
       setVolumes({});
+      setFileMounts({});
       setResiliencyWeight(1);
       setScenarioDefaultValues({});
       setNewNodeId(node.nodeId);
@@ -225,14 +228,6 @@ function StudioNodeEditorModalComponent({
     setScenarioConfigStatus('loading');
   }, []);
 
-  // Reset warning when pending input is cleared
-  useEffect(() => {
-    if (!hasPendingFileInput && pendingFileWarningShown) {
-      setPendingFileWarningShown(false);
-      setValidationWarnings([]);
-    }
-  }, [hasPendingFileInput, pendingFileWarningShown]);
-
   const handleSave = () => {
     if (!node || !selectedScenario || nodeIdError || scenarioConfigStatus !== 'loaded') return;
     if (registryType === 'private' && !registryName) return;
@@ -245,15 +240,6 @@ function StudioNodeEditorModalComponent({
 
     if (rollbackEnabled && !workspace) {
       setValidationWarnings(['Enable rollback requires a workspace.']);
-      return;
-    }
-
-    // Check for pending file input (file selected or path typed but not added)
-    if (hasPendingFileInput && !pendingFileWarningShown) {
-      setValidationWarnings([
-        'You have unsaved changes in the Managed Files section. Click "Add" to include the file, or clear the selection to proceed without it.',
-      ]);
-      setPendingFileWarningShown(true);
       return;
     }
 
@@ -275,6 +261,7 @@ function StudioNodeEditorModalComponent({
         globalFormValues,
         globalTouchedFields,
         volumes: Object.keys(volumes).length > 0 ? volumes : undefined,
+        fileMounts: Object.keys(fileMounts).length > 0 ? fileMounts : undefined,
         workspace,
         rollbackEnabled,
         resiliencyWeight,
@@ -362,6 +349,7 @@ function StudioNodeEditorModalComponent({
           onFormChange={setFormValues}
           onGlobalFormChange={handleGlobalFormChange}
           onDefaultValuesLoad={handleDefaultValuesLoad}
+          onFileMountsChange={setFileMounts}
           onLoadStatusChange={handleScenarioConfigLoadStatusChange}
           cloudCredentialRef={cloudCredentialRef}
           onCloudCredentialRefChange={setCloudCredentialRef}
@@ -379,20 +367,15 @@ function StudioNodeEditorModalComponent({
           onNodeIdChange={handleNodeIdChange}
           nodeIdError={nodeIdError}
           currentNodeId={node.nodeId}
-          volumes={volumes}
           workspace={workspace}
           onWorkspaceChange={setWorkspace}
           rollbackEnabled={rollbackEnabled}
           onRollbackEnabledChange={setRollbackEnabled}
-          onVolumesChange={(vols) => {
-            setVolumes(vols);
-            setPendingFileWarningShown(false);
-            setValidationWarnings([]);
-          }}
-           onPendingChange={setHasPendingFileInput}
-           resiliencyWeight={resiliencyWeight}
-           onResiliencyWeightChange={setResiliencyWeight}
-         />
+          resiliencyWeight={resiliencyWeight}
+          onResiliencyWeightChange={setResiliencyWeight}
+          volumes={volumes}
+          onVolumesChange={setVolumes}
+        />
       ),
       isStepDisabled: !scenarioListIsReady || scenarioConfigStatus !== 'loaded',
       isNextDisabled: !!nodeIdError || !newNodeId,

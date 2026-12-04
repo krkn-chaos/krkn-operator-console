@@ -19,7 +19,7 @@ import { operatorApi } from '../../services/operatorApi';
 import { elasticsearchApi } from '../../services/elasticsearchApi';
 import { cloudCredentialsApi } from '../../services/cloudCredentialsApi';
 import { hasCloudFields, getCloudDisabledFields, resolveCloudTypeForProvider, resolveEffectiveCloudType, filterScenarioFieldsByCloudType } from '../../utils/cloudProviderUtils';
-import type { ScenarioDetail, ScenarioFormValues, ScenariosRequest, ScenarioGlobals, TouchedFields, ElasticsearchConfig, CloudCredential } from '../../types/api';
+import type { ScenarioDetail, ScenarioFormValues, ScenariosRequest, ScenarioGlobals, TouchedFields, ElasticsearchConfig, CloudCredential, StudioNodeFileMounts } from '../../types/api';
 
 /**
  * Cache of fetched scenario details keyed by registry + scenario name.
@@ -85,6 +85,11 @@ interface ScenarioConfigStepProps {
   onFormChange: (values: ScenarioFormValues) => void;
   onGlobalFormChange: (values: ScenarioFormValues, touchedFields: TouchedFields) => void;
   onDefaultValuesLoad?: (defaults: ScenarioFormValues) => void;
+  /**
+   * Reports the fileId-to-mountPath mapping implied by the current managed-file
+   * selections, so the saved node can mount them when the graph is exported.
+   */
+  onFileMountsChange?: (fileMounts: StudioNodeFileMounts) => void;
   onLoadStatusChange?: (status: 'loading' | 'loaded' | 'error') => void;
   cloudCredentialRef?: string;
   onCloudCredentialRefChange?: (name: string) => void;
@@ -103,6 +108,7 @@ export function ScenarioConfigStep({
   onFormChange,
   onGlobalFormChange,
   onDefaultValuesLoad,
+  onFileMountsChange,
   onLoadStatusChange,
   cloudCredentialRef: cloudCredentialRefProp = '',
   onCloudCredentialRefChange,
@@ -365,6 +371,31 @@ export function ScenarioConfigStep({
     ),
     [scenarioGlobals?.fields]
   );
+
+  // Report the managed-file selections implied by the current form values, so
+  // the saved node can mount them when the graph is exported: the mapping is
+  // what turns a selection into env[variable] = mountPath plus a
+  // volumes[fileId] = mountPath entry instead of a bare fileId in env.
+  useEffect(() => {
+    if (!onFileMountsChange) return;
+    const fileMounts: StudioNodeFileMounts = {};
+    const collect = (fields: ScenarioDetail['fields'], values: ScenarioFormValues) => {
+      for (const field of fields) {
+        if (field.type !== 'file' || !field.mount_path) continue;
+        const value = values[field.variable];
+        // A selection is a fileId; untouched fields hold the schema's
+        // in-container default path (merged from the loaded defaults).
+        if (typeof value === 'string' && value !== '' && value !== field.default) {
+          fileMounts[field.variable] = { fileId: value, mountPath: field.mount_path };
+        }
+      }
+    };
+    if (scenarioDetail) {
+      collect(scenarioDetail.fields, formValues);
+    }
+    collect(allGlobalFields, globalFormValues);
+    onFileMountsChange(fileMounts);
+  }, [scenarioDetail, allGlobalFields, formValues, globalFormValues, onFileMountsChange]);
 
   if (loading) {
     return (

@@ -17,6 +17,7 @@ import {
 import { ExclamationCircleIcon } from '@patternfly/react-icons';
 import type { ScenarioField, ScenarioFormValues, TouchedFields, StringField, EnumField } from '../types/api';
 import { getInjectedFieldPlaceholder, isSecretField } from '../utils/fieldUtils';
+import { ManagedFileField, type SharedFileCatalog } from './ManagedFileField';
 
 interface DynamicFormBuilderWithTrackingProps {
   fields: ScenarioField[];
@@ -24,6 +25,8 @@ interface DynamicFormBuilderWithTrackingProps {
   touchedFields: TouchedFields;
   onChange: (values: ScenarioFormValues, touchedFields: TouchedFields) => void;
   disabledFields?: string[];
+  /** Share the parent's managed-file catalog so dropdown and submission see one list. */
+  sharedFiles?: SharedFileCatalog;
 }
 
 export function DynamicFormBuilderWithTracking({
@@ -32,6 +35,7 @@ export function DynamicFormBuilderWithTracking({
   touchedFields,
   onChange,
   disabledFields: externalDisabledFields = [],
+  sharedFiles,
 }: DynamicFormBuilderWithTrackingProps) {
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
   const validationTimeouts = useRef<{ [key: string]: number }>({});
@@ -108,12 +112,19 @@ export function DynamicFormBuilderWithTracking({
     };
   }, []);
 
-  const handleChange = (variable: string, value: string | number | boolean | File) => {
+  const handleChange = (variable: string, value: string | number | boolean | File | undefined) => {
     if (disabledFields.has(variable)) {
       return;
     }
 
-    const newValues = { ...values, [variable]: value };
+    // "Use default" on a managed-file field emits undefined: drop the key so
+    // consumers fall back to the schema default instead of storing a value.
+    const newValues = { ...values };
+    if (value === undefined) {
+      delete newValues[variable];
+    } else {
+      newValues[variable] = value;
+    }
     const newTouchedFields = { ...touchedFields, [variable]: true };
 
     const changedField = fields.find(f => f.variable === variable);
@@ -381,7 +392,17 @@ export function DynamicFormBuilderWithTracking({
         );
 
       case 'file':
-      case 'file_base64':
+        return (
+          <ManagedFileField
+            field={field}
+            value={value}
+            onChange={handleChange}
+            isDisabled={isFieldDisabled}
+            sharedFiles={sharedFiles}
+          />
+        );
+
+      case 'file_base64': {
         return (
           <FormGroup
             key={field.variable}
@@ -415,6 +436,7 @@ export function DynamicFormBuilderWithTracking({
             )}
           </FormGroup>
         );
+      }
 
       default:
         return null;

@@ -3,11 +3,11 @@
  *
  * Allows configuration of:
  * - Node ID (required, validated)
- * - Volumes (optional, mock dropdown for now)
- * - Files (optional, mock dropdown for now)
+ * - Resiliency weight
+ * - Workspace and rollback
  */
 
-import { useMemo } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Form,
   FormGroup,
@@ -17,11 +17,13 @@ import {
   HelperTextItem,
   Alert,
   Switch,
+  Button,
 } from '@patternfly/react-core';
 import { ExclamationCircleIcon } from '@patternfly/react-icons';
-import { FileSelector } from '../FileSelector';
+import { FiX } from 'react-icons/fi';
 import { WorkspaceSelector } from '../WorkspaceSelector';
-import type { FileReference, WorkspaceSelection } from '../../types/api';
+import { operatorApi } from '../../services/operatorApi';
+import type { WorkspaceSelection } from '../../types/api';
 
 interface NodeMetadataStepProps {
   nodeId: string;
@@ -32,11 +34,11 @@ interface NodeMetadataStepProps {
   rollbackEnabled?: boolean;
   onRollbackEnabledChange?: (enabled: boolean) => void;
   onWorkspaceChange?: (workspace?: WorkspaceSelection) => void;
-  volumes?: { [fileId: string]: string }; // fileId -> mountPath mapping
-  onVolumesChange?: (volumes: { [fileId: string]: string }) => void;
-  onPendingChange?: (hasPending: boolean) => void;
   resiliencyWeight: number;
   onResiliencyWeightChange: (weight: number) => void;
+  /** Existing fileId-to-mountPath mappings saved on the node. */
+  volumes?: { [fileId: string]: string };
+  onVolumesChange?: (volumes: { [fileId: string]: string }) => void;
 }
 
 export function NodeMetadataStep({
@@ -47,27 +49,35 @@ export function NodeMetadataStep({
   onWorkspaceChange,
   rollbackEnabled = false,
   onRollbackEnabledChange,
-  volumes = {},
-  onVolumesChange,
-  onPendingChange,
   resiliencyWeight,
   onResiliencyWeightChange,
+  volumes,
+  onVolumesChange,
 }: NodeMetadataStepProps) {
   const validated = nodeIdError ? 'error' : nodeId ? 'success' : 'default';
+  const volumeEntries = Object.entries(volumes || {});
 
-  // Convert volumes object to FileReference array for FileSelector
-  const fileReferences = useMemo((): FileReference[] => {
-    return Object.entries(volumes).map(([fileId, mountPath]) => ({ fileId, mountPath }));
-  }, [volumes]);
-
-  // Handle FileSelector change - convert FileReference[] back to volumes object
-  const handleFileReferencesChange = (refs: FileReference[]) => {
-    const newVolumes: { [fileId: string]: string } = {};
-    refs.forEach(ref => {
-      newVolumes[ref.fileId] = ref.mountPath;
+  // Best-effort file names for existing mounts; the raw fileId shows when the
+  // catalog cannot be loaded.
+  const [fileNames, setFileNames] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (volumeEntries.length === 0) return;
+    let cancelled = false;
+    operatorApi.getAvailableFiles().then((response) => {
+      if (cancelled) return;
+      const names: Record<string, string> = {};
+      for (const file of response.files || []) {
+        names[file.fileId] = file.fileName;
+      }
+      setFileNames(names);
+    }).catch(() => {
+      // Names are cosmetic; the editor still shows fileIds.
     });
-    onVolumesChange?.(newVolumes);
-  };
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [volumes]);
 
   return (
     <Form>
@@ -135,21 +145,45 @@ export function NodeMetadataStep({
         )}
       </div>
 
-      <div style={{ marginTop: '1.5rem', marginBottom: '1rem' }}>
-        <div style={{ fontSize: '0.875rem', fontWeight: 'bold', marginBottom: '0.5rem' }}>
-          Managed Files
+      {volumeEntries.length > 0 && (
+        <div style={{ marginTop: '1.5rem', marginBottom: '1rem' }}>
+          <div style={{ fontSize: '0.875rem', fontWeight: 'bold', marginBottom: '0.5rem' }}>
+            Volume Mounts
+          </div>
+          <div style={{ marginBottom: '0.75rem', fontSize: '0.875rem', color: 'var(--pf-v5-global--Color--200)' }}>
+            Files mounted for this node. Mounts from managed-file fields follow the scenario
+            selections; entries saved on this node can be corrected or removed here.
+          </div>
+          {volumeEntries.map(([fileId, mountPath]) => (
+            <div
+              key={fileId}
+              style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}
+            >
+              <span
+                style={{ minWidth: '14rem', fontSize: '0.875rem', wordBreak: 'break-all' }}
+                title={fileId}
+              >
+                {fileNames[fileId] ?? fileId}
+              </span>
+              <TextInput
+                aria-label={`Mount path for ${fileNames[fileId] ?? fileId}`}
+                value={mountPath}
+                onChange={(_event, value) => onVolumesChange?.({ ...volumes, [fileId]: value })}
+              />
+              <Button
+                variant="plain"
+                aria-label={`Remove ${fileNames[fileId] ?? fileId}`}
+                onClick={() => {
+                  const next = { ...volumes };
+                  delete next[fileId];
+                  onVolumesChange?.(next);
+                }}
+                icon={<FiX />}
+              />
+            </div>
+          ))}
         </div>
-        <div style={{ marginBottom: '1rem', fontSize: '0.875rem', color: 'var(--pf-v5-global--Color--200)' }}>
-          Select centrally-managed files to mount in the scenario container.
-          The mount path must include the full file path (folder + filename), e.g., <code>/etc/config/file.yaml</code>.
-        </div>
-        <FileSelector
-          value={fileReferences}
-          onChange={handleFileReferencesChange}
-          onPendingChange={onPendingChange}
-          label=""
-        />
-      </div>
+      )}
     </Form>
   );
 }

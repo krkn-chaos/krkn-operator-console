@@ -1,8 +1,11 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { DynamicFormBuilder } from './DynamicFormBuilder';
+import { operatorApi } from '../services/operatorApi';
 import type { ScenarioField, ScenarioFormValues } from '../types/api';
+
+vi.mock('../services/operatorApi');
 
 function makeGroupField(variable: string, shortDesc: string, desc: string): ScenarioField {
   return { name: variable, short_description: shortDesc, description: desc, variable, type: 'group', required: false, secret: false } as ScenarioField;
@@ -301,6 +304,32 @@ describe('DynamicFormBuilder', () => {
       );
 
       expect(screen.getAllByPlaceholderText('••••••••')).toHaveLength(2);
+    });
+  });
+
+  describe('managed file fields', () => {
+    it('renders a managed-file dropdown instead of a local upload', async () => {
+      vi.mocked(operatorApi.getAvailableFiles).mockResolvedValue({ files: [] });
+
+      const field = {
+        name: 'alerts-path',
+        variable: 'ALERTS_PATH',
+        short_description: 'Alerts path',
+        description: 'Alerts profile',
+        type: 'file',
+        required: false,
+        secret: false,
+        default: 'config/alerts.yaml',
+        mount_path: '/home/krkn/alerts.yaml',
+      } as ScenarioField;
+
+      render(<DynamicFormBuilder fields={[field]} values={{}} onChange={vi.fn()} />);
+
+      await waitFor(() => {
+        expect(operatorApi.getAvailableFiles).toHaveBeenCalled();
+      });
+      expect(screen.getByText('Use default (config/alerts.yaml)')).toBeInTheDocument();
+      expect(screen.queryByText(/Drag a file here, or click to select a file/i)).not.toBeInTheDocument();
     });
   });
 });

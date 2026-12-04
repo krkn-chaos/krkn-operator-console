@@ -142,6 +142,104 @@ describe('AppContext reducer', () => {
     });
   });
 
+  describe('SCENARIO_DETAIL_SUCCESS with a rerun intent', () => {
+    it('leaves managed-file fields unset instead of restoring the replayed mount path', () => {
+      renderWithProvider();
+
+      act(() => {
+        capturedDispatch({
+          type: 'RERUN_SCENARIO',
+          payload: {
+            scenario: { name: 'pod-scenarios', private: false },
+            clusters: [{ operatorName: 'operator', clusterName: 'cluster' }],
+            // The replayed environment carries the resolved mount path for
+            // the file field, not a selectable fileId.
+            environment: {
+              NAMESPACE: 'default',
+              ALERTS_PATH: '/home/krkn/alerts.yaml',
+            },
+            kubeconfigPath: '/tmp/kubeconfig',
+          },
+        });
+        capturedDispatch({ type: 'SCENARIO_DETAIL_LOADING' });
+        capturedDispatch({
+          type: 'SCENARIO_DETAIL_SUCCESS',
+          payload: {
+            scenarioDetail: {
+              name: 'pod-scenarios',
+              title: 'Pod Scenarios',
+              description: '',
+              digest: 'sha256:abc',
+              fields: [
+                { name: 'namespace', variable: 'NAMESPACE', short_description: 'Namespace', description: 'Namespace to target', type: 'string', required: true, default: 'default' },
+                {
+                  name: 'alerts-path', variable: 'ALERTS_PATH', short_description: 'Alerts path',
+                  description: 'Alert profile to use', type: 'file', required: false,
+                  default: 'config/alerts.yaml', mount_path: '/home/krkn/alerts.yaml',
+                },
+              ],
+            },
+          },
+        });
+      });
+
+      expect(capturedState.phase).toBe('configuring_scenario');
+      // The string field restores from the replayed environment...
+      expect(capturedState.scenarioFormValues?.NAMESPACE).toBe('default');
+      // ...but the managed-file field must stay unset: the replayed value is
+      // a mount path, not a fileId, and restoring it would populate the
+      // dropdown with an unusable selection.
+      expect(capturedState.scenarioFormValues?.ALERTS_PATH).toBeUndefined();
+    });
+
+    it('restores managed-file selections from the run file references', () => {
+      renderWithProvider();
+
+      act(() => {
+        capturedDispatch({
+          type: 'RERUN_SCENARIO',
+          payload: {
+            scenario: { name: 'pod-scenarios', private: false },
+            clusters: [{ operatorName: 'operator', clusterName: 'cluster' }],
+            environment: {
+              NAMESPACE: 'default',
+              ALERTS_PATH: '/home/krkn/alerts.yaml',
+            },
+            kubeconfigPath: '/tmp/kubeconfig',
+            fileReferences: [
+              { fileId: 'original-alerts-file', mountPath: '/home/krkn/alerts.yaml' },
+            ],
+          },
+        });
+        capturedDispatch({ type: 'SCENARIO_DETAIL_LOADING' });
+        capturedDispatch({
+          type: 'SCENARIO_DETAIL_SUCCESS',
+          payload: {
+            scenarioDetail: {
+              name: 'pod-scenarios',
+              title: 'Pod Scenarios',
+              description: '',
+              digest: 'sha256:abc',
+              fields: [
+                { name: 'namespace', variable: 'NAMESPACE', short_description: 'Namespace', description: 'Namespace to target', type: 'string', required: true, default: 'default' },
+                {
+                  name: 'alerts-path', variable: 'ALERTS_PATH', short_description: 'Alerts path',
+                  description: 'Alert profile to use', type: 'file', required: true,
+                  default: 'config/alerts.yaml', mount_path: '/home/krkn/alerts.yaml',
+                },
+              ],
+            },
+          },
+        });
+      });
+
+      // The selection is restored by matching the field's mount path to the
+      // original run's file reference, so a required file field does not
+      // start unset on replay.
+      expect(capturedState.scenarioFormValues?.ALERTS_PATH).toBe('original-alerts-file');
+    });
+  });
+
   describe('SET_RUN_DETAILS_LOADING', () => {
     it('adds a run name when loading is true', () => {
       renderWithProvider();

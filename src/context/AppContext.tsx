@@ -530,19 +530,49 @@ function appReducer(state: AppState, action: AppAction): AppState {
         const initialValues: import('../types/api').ScenarioFormValues = {};
         const secretVars = new Set(detail.fields.filter(f => f.secret).map(f => f.variable));
         const knownVars = new Set(detail.fields.map(f => f.variable));
+        // Managed-file fields are stored as fileIds in the form, but replay
+        // data only carries the resolved environment (a mount path) and no
+        // fileReferences, so leave them unset and fall back to the default.
+        const managedFileVars = new Set(
+          detail.fields
+            .filter(f => f.type === 'file')
+            .map(f => f.variable)
+        );
         detail.fields.forEach(f => {
+          if (managedFileVars.has(f.variable)) return;
           if (f.default !== undefined) initialValues[f.variable] = f.default;
         });
         Object.entries(state.rerunIntent.environment).forEach(([key, value]) => {
-          if (knownVars.has(key) && !secretVars.has(key)) {
+          if (knownVars.has(key) && !secretVars.has(key) && !managedFileVars.has(key)) {
             initialValues[key] = value;
           }
         });
+        // Managed-file fields stay out of the environment restore above (the
+        // replayed value is a mount path, not a selectable fileId). Restore
+        // them from the original run's file references by matching the
+        // field's mount path, so a required file field does not start unset
+        // on replay. A selection whose file was deleted is rejected with an
+        // actionable message at validation time.
+        const runFileReferences = state.rerunIntent.fileReferences;
+        if (runFileReferences) {
+          detail.fields.forEach((f) => {
+            if (f.type !== 'file' || !f.mount_path) return;
+            const reference = runFileReferences.find(
+              (ref) => ref.mountPath === f.mount_path,
+            );
+            if (reference) {
+              initialValues[f.variable] = reference.fileId;
+            }
+          });
+        }
         formValues = initialValues;
       } else if (!formValues) {
         const initialValues: import('../types/api').ScenarioFormValues = {};
         detail.fields.forEach((f) => {
-          if (f.type !== 'group' && f.default !== undefined) {
+          if (f.type === 'group') return;
+          // "Use default" is represented by an unset value for managed files.
+          if (f.type === 'file') return;
+          if (f.default !== undefined) {
             initialValues[f.variable] = f.default;
           }
         });
