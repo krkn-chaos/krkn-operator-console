@@ -74,6 +74,20 @@ describe('ScenarioDetail', () => {
     ],
   };
 
+  const guestPingDetail: ScenarioDetailType = {
+    ...mockScenarioDetail,
+    name: 'vmi-outage',
+    fields: [
+      { name: 'namespace', variable: 'NAMESPACE', cluster_object: 'namespace_name',
+        short_description: 'VMI namespace', description: 'VMI namespace', type: 'string', required: true, default: 'default' },
+      { name: 'guest-ping-namespace', variable: 'GUEST_PING_NAMESPACE', cluster_object: 'namespace_name',
+        short_description: 'Guest ping helper namespace', description: 'Helper namespace', type: 'string', required: false, default: '' },
+      { name: 'guest-ping-pod', variable: 'GUEST_PING_POD', cluster_object: 'pod_name',
+        cluster_object_namespace_variable: 'GUEST_PING_NAMESPACE',
+        short_description: 'Guest ping helper pod', description: 'Helper pod', type: 'string', required: false, default: '' },
+    ],
+  };
+
   const mockScenarioGlobals: ScenarioGlobals = {
     name: 'globals',
     title: 'Global Parameters',
@@ -180,6 +194,48 @@ describe('ScenarioDetail', () => {
     vi.mocked(cloudCredentialsApi.listAvailable).mockResolvedValue([]);
     vi.mocked(workspacesApi.listAvailable).mockResolvedValue([]);
     vi.mocked(operatorApi.getClusterResources).mockResolvedValue({ items: [] });
+  });
+
+  it('writes a namespace-scoped application-outage pod selector in brace-map format', async () => {
+    const user = userEvent.setup();
+    const detail: ScenarioDetailType = {
+      ...mockScenarioDetail,
+      name: 'application-outages',
+      fields: [
+        { name: 'namespace', variable: 'NAMESPACE', cluster_object: 'namespace_name',
+          short_description: 'Namespace', description: 'Target namespace', type: 'string', required: true },
+        { name: 'pod-selector', variable: 'POD_SELECTOR', cluster_object: 'pod_label_selector',
+          cluster_object_format: 'brace_map', cluster_object_namespace_variable: 'NAMESPACE',
+          short_description: 'Pod selector', description: 'Pods to target', type: 'string', required: true,
+          validator: '\\{[a-zA-Z0-9-_]+\\: [a-zA-Z0-9-_]+\\}' },
+      ],
+    };
+    vi.mocked(operatorApi.getClusterResources).mockImplementation(async ({ resource }) => ({
+      items: resource === 'namespaces'
+        ? [{ metadata: { name: 'team-a' } }]
+        : [{ metadata: { name: 'web-0', namespace: 'team-a', labels: { app: 'foo' } } }],
+    }));
+    function Form() {
+      const [state, setState] = useState<AppState>({
+        ...baseState, scenarioDetail: detail,
+        scenarioFormValues: { NAMESPACE: 'team-a', POD_SELECTOR: '' },
+      });
+      const dispatch = (action: AppAction) => {
+        if (action.type === 'UPDATE_SCENARIO_FORM') {
+          setState((previous) => ({ ...previous, scenarioFormValues: action.payload.formValues }));
+        }
+      };
+      return <AppContext.Provider value={{ state, dispatch }}>
+        <ScenarioDetail scenarioName="application-outages" registryConfig={null} />
+      </AppContext.Provider>;
+    }
+    render(<Form />);
+
+    await user.click(screen.getByRole('button', { name: 'Show Pod selector options' }));
+    await user.click(await screen.findByText('{app: foo}'));
+
+    expect(operatorApi.getClusterResources).toHaveBeenCalledWith(resourceRequest('pods', { namespace: 'team-a' }));
+    expect(screen.getByRole('combobox', { name: 'Pod selector' })).toHaveValue('{app: foo}');
   });
 
   it('loads namespace suggestions from selected cluster when dropdown opens', async () => {
@@ -347,6 +403,88 @@ describe('ScenarioDetail', () => {
   });
 
   it.each([
+    ['empty', '', 'vmi-ns'],
+    ['whitespace', '   ', 'vmi-ns'],
+    ['explicit', 'helper-ns', 'helper-ns'],
+  ])('looks up guest-ping pods in the effective namespace when helper namespace is %s', async (_case, helperNamespace, expectedNamespace) => {
+    const user = userEvent.setup();
+    vi.mocked(operatorApi.getClusterResources).mockImplementation(async ({ resource, namespace }) => ({
+      items: resource === 'namespaces'
+        ? [{ metadata: { name: 'vmi-ns' } }, { metadata: { name: 'helper-ns' } }]
+        : [{ metadata: { name: 'probe-pod', namespace: namespace ?? 'vmi-ns' } }],
+    }));
+    renderWithContext({
+      scenarioDetail: guestPingDetail,
+      scenarioFormValues: { NAMESPACE: 'vmi-ns', GUEST_PING_NAMESPACE: helperNamespace, GUEST_PING_POD: '' },
+    }, null, 'vmi-outage');
+
+    await user.click(screen.getByRole('button', { name: /Optional Parameters/i }));
+    await user.click(screen.getByRole('button', { name: 'Show Guest ping helper pod options' }));
+    await waitFor(() => expect(vi.mocked(operatorApi.getClusterResources).mock.calls.some(
+      ([request]) => request.resource === 'pods',
+    )).toBe(true));
+    expect(vi.mocked(operatorApi.getClusterResources).mock.calls
+      .filter(([request]) => request.resource === 'pods')
+      .map(([request]) => request)).toEqual([resourceRequest('pods', { namespace: expectedNamespace })]);
+  });
+
+  it('replaces helper-pod suggestions when the explicit helper namespace is cleared', async () => {
+    const user = userEvent.setup();
+    vi.mocked(operatorApi.getClusterResources).mockImplementation(async ({ resource, namespace }) => ({
+      items: resource === 'namespaces'
+        ? [{ metadata: { name: 'vmi-ns' } }, { metadata: { name: 'helper-ns' } }]
+        : [
+          { metadata: { name: 'vmi-pod', namespace: 'vmi-ns' } },
+          { metadata: { name: 'helper-pod', namespace: 'helper-ns' } },
+        ].filter((pod) => !namespace || pod.metadata.namespace === namespace),
+    }));
+    const state = {
+      ...baseState, scenarioDetail: guestPingDetail,
+      scenarioFormValues: { NAMESPACE: 'vmi-ns', GUEST_PING_NAMESPACE: 'helper-ns', GUEST_PING_POD: '' },
+    };
+    const { rerender } = render(
+      <AppContext.Provider value={{ state, dispatch: mockDispatch }}>
+        <ScenarioDetail scenarioName="vmi-outage" registryConfig={null} />
+      </AppContext.Provider>,
+    );
+    await user.click(screen.getByRole('button', { name: /Optional Parameters/i }));
+    const toggle = screen.getByRole('button', { name: 'Show Guest ping helper pod options' });
+    await user.click(toggle);
+    expect(await screen.findByText('helper-pod')).toBeInTheDocument();
+    await user.click(toggle);
+
+    rerender(
+      <AppContext.Provider value={{ state: { ...state, scenarioFormValues: {
+        NAMESPACE: 'vmi-ns', GUEST_PING_NAMESPACE: '', GUEST_PING_POD: '',
+      } }, dispatch: mockDispatch }}>
+        <ScenarioDetail scenarioName="vmi-outage" registryConfig={null} />
+      </AppContext.Provider>,
+    );
+    await user.click(toggle);
+    expect(await screen.findByText('vmi-pod')).toBeInTheDocument();
+    const podRequests = () => vi.mocked(operatorApi.getClusterResources).mock.calls
+      .filter(([request]) => request.resource === 'pods')
+      .map(([request]) => request);
+    await waitFor(() => expect(podRequests()).toHaveLength(2));
+    expect(podRequests()[1]).toEqual(resourceRequest('pods', { namespace: 'vmi-ns' }));
+    expect(screen.queryByText('helper-pod')).not.toBeInTheDocument();
+  });
+
+  it('does not offer guest-ping pods when neither namespace is set', async () => {
+    const user = userEvent.setup();
+    renderWithContext({
+      scenarioDetail: guestPingDetail,
+      scenarioFormValues: { NAMESPACE: '', GUEST_PING_NAMESPACE: '', GUEST_PING_POD: '' },
+    }, null, 'vmi-outage');
+
+    await user.click(screen.getByRole('button', { name: /Optional Parameters/i }));
+    expect(screen.queryByRole('button', { name: 'Show Guest ping helper pod options' })).not.toBeInTheDocument();
+    expect(vi.mocked(operatorApi.getClusterResources).mock.calls.some(
+      ([request]) => request.resource === 'pods',
+    )).toBe(false);
+  });
+
+  it.each([
     ['POD_LABEL', 'POD_LABEL', 'Exclude label'],
     ['LABEL_SELECTOR', 'LABEL_SELECTOR', 'Exclude label'],
     ['POD_LABEL', 'EXCLUDE_LABEL', 'Pod label'],
@@ -355,7 +493,7 @@ describe('ScenarioDetail', () => {
     vi.mocked(operatorApi.getClusterResources).mockImplementation(async ({ resource }) => ({
       items: resource === 'namespaces'
         ? [{ metadata: { name: 'default' } }]
-        : [{ metadata: { name: 'pod-1', labels: { app: 'demo', protected: 'true' } } }],
+        : [{ metadata: { name: 'pod-1', namespace: 'default', labels: { app: 'demo', protected: 'true' } } }],
     }));
     const podLabel: StringField = {
       name: 'pod-label', variable: includeVariable, cluster_object: 'pod_label_selector', cluster_object_namespace_variable: 'NAMESPACE', short_description: 'Pod label',
@@ -418,7 +556,7 @@ describe('ScenarioDetail', () => {
     vi.mocked(operatorApi.getClusterResources).mockImplementation(async ({ resource }) => ({
       items: resource === 'namespaces'
         ? [{ metadata: { name: 'default' } }]
-        : [{ metadata: { name: 'pod-1', labels: { app: 'demo', protected: 'true' } } }],
+        : [{ metadata: { name: 'pod-1', namespace: 'default', labels: { app: 'demo', protected: 'true' } } }],
     }));
     const detail: ScenarioDetailType = { ...mockScenarioDetail, fields: [
       mockScenarioDetail.fields[0],
@@ -454,7 +592,10 @@ describe('ScenarioDetail', () => {
     expect(screen.getByRole('combobox', { name: 'Pod label' })).toHaveValue('protected=true');
   });
 
-  it('offers pod labels from every namespace matching current regex without replacing it', async () => {
+  it.each([
+    ['POD_LABEL', 'pod_label_selector', 'Pod label'],
+    ['EXCLUDE_LABEL', 'pod_label_selector_exclude', 'Exclude label'],
+  ])('offers %s only from namespaces matching the current regex', async (variable, marker, label) => {
     const user = userEvent.setup();
     const calls: ClusterResourcesRequest[] = [];
     vi.mocked(operatorApi.getClusterResources).mockImplementation(async (request) => {
@@ -464,29 +605,33 @@ describe('ScenarioDetail', () => {
             { metadata: { name: 'openshift-etcd' } },
             { metadata: { name: 'openshift-monitoring' } },
             { metadata: { name: 'default' } },
+            { metadata: { name: 'other-openshift-etcd' } },
           ]
         : request.resource === 'pods' && request.allNamespaces
           ? [
             { metadata: { name: 'etcd-0', namespace: 'openshift-etcd', labels: { app: 'etcd' } } },
             { metadata: { name: 'prometheus-0', namespace: 'openshift-monitoring', labels: { app: 'prometheus' } } },
             { metadata: { name: 'other', namespace: 'default', labels: { app: 'other' } } },
+            { metadata: { name: 'outsider', namespace: 'other-openshift-etcd', labels: { app: 'outsider' } } },
           ] : [];
       return { items };
     });
     const podLabel: StringField = {
-      name: 'pod-label', variable: 'POD_LABEL', cluster_object: 'pod_label_selector', cluster_object_namespace_variable: 'NAMESPACE', short_description: 'Pod label',
+      name: 'pod-label', variable, cluster_object: marker, cluster_object_namespace_variable: 'NAMESPACE', short_description: label,
       description: 'Label of pods to target', type: 'string', required: true, default: '',
     };
     renderWithContext({
       scenarioDetail: { ...mockScenarioDetail, fields: [mockScenarioDetail.fields[0], podLabel] },
-      scenarioFormValues: { NAMESPACE: 'openshift-.*', POD_LABEL: '' },
+      scenarioFormValues: { NAMESPACE: 'openshift-.*', [variable]: '' },
     });
 
-    await user.click(screen.getByRole('button', { name: 'Show Pod label options' }));
+    await user.click(screen.getByRole('button', { name: `Show ${label} options` }));
     expect(await screen.findByText('app=etcd')).toBeInTheDocument();
     expect(screen.getByText('app=prometheus')).toBeInTheDocument();
     expect(screen.queryByText('app=other')).not.toBeInTheDocument();
-    expect(calls).not.toContainEqual(resourceRequest('pods', { namespace: 'default' }));
+    expect(screen.queryByText('app=outsider')).not.toBeInTheDocument();
+    expect(calls).toContainEqual(resourceRequest('pods', { allNamespaces: true }));
+    expect(calls.some((call) => call.resource === 'pods' && Boolean(call.namespace))).toBe(false);
     expect(screen.getByRole('combobox', { name: 'Target namespace' })).toHaveValue('openshift-.*');
   });
 

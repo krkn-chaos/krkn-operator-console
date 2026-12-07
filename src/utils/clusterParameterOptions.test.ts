@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { discoverClusterOptions, getClusterOptionSource } from './clusterParameterOptions';
+import { clusterOptionQueryKey, discoverClusterOptions, getClusterOptionSource } from './clusterParameterOptions';
 import type { StringField } from '../types/api';
 import scenarioGlobals from '../../misc/scenario_globals.json';
 import nodeScenario from '../../misc/scenario_detail.json';
@@ -12,6 +12,78 @@ const marked = (variable: string, cluster_object: string, extra: Partial<StringF
   ({ ...field(variable), cluster_object, ...extra });
 
 describe('cluster parameter options', () => {
+  it('suggests brace-wrapped pod labels that pass the application-outage validator', async () => {
+    const source = getClusterOptionSource('application-outages', marked('POD_SELECTOR', 'pod_label_selector', {
+      cluster_object_format: 'brace_map',
+      cluster_object_namespace_variable: 'NAMESPACE',
+      validator: '\\{[a-zA-Z0-9-_]+\\: [a-zA-Z0-9-_]+\\}',
+    }), { NAMESPACE: 'team-a' });
+
+    const options = await discoverClusterOptions({
+      uuid: 'target-1', clusters: [{ operatorName: 'operator-a', clusterName: 'shared' }],
+      source: source!, namespaceExpression: 'team-a', cache: new Map(),
+      listResources: async () => ({ items: [{ metadata: {
+        name: 'pod-a', namespace: 'team-a',
+        labels: { app: 'foo', 'app.kubernetes.io/name': 'frontend', empty: '' },
+      } }] }),
+    });
+
+    expect(options).toEqual(['{app: foo}']);
+  });
+
+  it('separates brace-map and plain label suggestion states', () => {
+    const plain = getClusterOptionSource('', marked('POD_LABEL', 'pod_label_selector'), {})!;
+    const braceMap = getClusterOptionSource('', marked('POD_SELECTOR', 'pod_label_selector', {
+      cluster_object_format: 'brace_map',
+    }), {})!;
+    const key = (source: typeof plain) => clusterOptionQueryKey(
+      'target-1', [{ operatorName: 'operator-a', clusterName: 'shared' }], source, 'team-a', '',
+    );
+
+    expect(key(braceMap)).not.toBe(key(plain));
+  });
+
+  it.each([
+    ['POD_LABEL', 'pod_label_selector'],
+    ['EXCLUDE_LABEL', 'pod_label_selector_exclude'],
+  ])('treats a plain pod-scenario namespace pattern as a prefix for %s', async (variable, marker) => {
+    const source = getClusterOptionSource('pod-scenarios', marked(variable, marker, {
+      cluster_object_namespace_variable: 'NAMESPACE',
+    }), {})!;
+    const pods = [
+      { metadata: { name: 'team-pod', namespace: 'team', labels: { app: 'team' } } },
+      { metadata: { name: 'team-prod-pod', namespace: 'team-prod', labels: { app: 'team-prod' } } },
+      { metadata: { name: 'other-pod', namespace: 'other-team', labels: { app: 'other' } } },
+    ];
+    const listResources = vi.fn(async (_cluster, resource: string, namespace?: string, allNamespaces?: boolean) => ({
+      items: resource === 'namespaces'
+        ? ['team', 'team-prod', 'other-team'].map((name) => ({ metadata: { name } }))
+        : pods.filter((pod) => allNamespaces || pod.metadata.namespace === namespace),
+    }));
+    const options = await discoverClusterOptions({
+      uuid: 'target-1', clusters: [{ operatorName: 'operator-a', clusterName: 'shared' }],
+      source, namespaceExpression: 'team', listResources, cache: new Map(),
+    });
+
+    expect(options).toEqual(['app=team', 'app=team-prod']);
+    expect(listResources).toHaveBeenCalledWith(
+      { operatorName: 'operator-a', clusterName: 'shared' }, 'pods', undefined, true,
+    );
+  });
+
+  it('separates pod-scenario pattern lookups from exact namespace lookups', () => {
+    const label = marked('POD_LABEL', 'pod_label_selector', {
+      cluster_object_namespace_variable: 'NAMESPACE',
+    });
+    const pattern = getClusterOptionSource('pod-scenarios', label, {})!;
+    const exact = getClusterOptionSource('pod-network-chaos', label, {})!;
+    const key = (source: typeof pattern) => clusterOptionQueryKey(
+      'target-1', [{ operatorName: 'operator-a', clusterName: 'shared' }], source, 'team', '',
+    );
+
+    expect(key(pattern)).not.toBe(key(exact));
+  });
+
   it('uses field metadata for arbitrary variable names and ignores unmarked familiar names', () => {
     expect(getClusterOptionSource('network-chaos', {
       ...field('CUSTOM_TARGET'), cluster_object: 'node_label_selector',

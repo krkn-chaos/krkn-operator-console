@@ -10,7 +10,7 @@ export interface ClusterFieldOptionState {
   options: string[];
   status: 'idle' | 'loading' | 'ready' | 'error';
   error?: string;
-  selectionMode?: 'single' | 'comma' | 'list' | 'bracket_list';
+  selectionMode?: 'single' | 'comma' | 'list' | 'bracket_list' | 'brace_map';
   clearable?: boolean;
 }
 
@@ -18,7 +18,8 @@ export interface ClusterOptionSource {
   resource: Resource;
   selection: Selection;
   namespaced: boolean;
-  selectionMode?: 'comma' | 'list' | 'bracket_list';
+  namespacePattern?: boolean;
+  selectionMode?: 'comma' | 'list' | 'bracket_list' | 'brace_map';
   namespaceVariable?: string;
   parentVariable?: string;
   validator?: string;
@@ -51,7 +52,7 @@ const namespacedResources = new Set<Resource>(['pods', 'services', 'pvcs', 'vmi'
  * console.log(source); // { resource: 'pods', selection: 'name', namespaced: true }
  */
 export function getClusterOptionSource(
-  _scenarioName: string,
+  scenarioName: string,
   field: ScenarioField,
   values: ScenarioFormValues,
 ): ClusterOptionSource | null {
@@ -81,8 +82,12 @@ export function getClusterOptionSource(
     try { new RegExp(field.validator); } catch { return null; }
   }
   const format = field.cluster_object_format;
+  const namespacePattern = scenarioName === 'pod-scenarios'
+    && field.cluster_object_namespace_variable === 'NAMESPACE'
+    && (marker === 'pod_label_selector' || marker === 'pod_label_selector_exclude');
   return {
     resource, selection, namespaced: namespacedResources.has(resource),
+    ...(namespacePattern && { namespacePattern: true }),
     ...(format && format !== 'single' && { selectionMode: format }),
     ...(field.cluster_object_namespace_variable && { namespaceVariable: field.cluster_object_namespace_variable }),
     ...(field.cluster_object_parent_variable && { parentVariable: field.cluster_object_parent_variable }),
@@ -100,7 +105,9 @@ export function clusterOptionQueryKey(
   return JSON.stringify([
     uuid, clusters.map(({ operatorName, clusterName }) => [operatorName, clusterName]).sort(([aProvider, aName], [bProvider, bName]) =>
       aProvider.localeCompare(bProvider) || aName.localeCompare(bName)), source.resource, source.selection,
-    source.namespaced ? namespaceExpression : '', source.selection === 'container' ? podName : '', source.validator ?? '',
+    source.namespaced ? namespaceExpression : '', source.namespacePattern ?? false,
+    source.selection === 'container' ? podName : '',
+    source.selectionMode ?? '', source.validator ?? '',
   ]);
 }
 
@@ -119,17 +126,18 @@ function optionValues(items: KubeItem[], source: ClusterOptionSource, podName: s
     return items.flatMap((item) => Object.entries(item.spec?.selector ?? {}).map(([key, value]) => value ? `${key}=${value}` : key));
   }
   return items.flatMap((item) => Object.entries(item.metadata?.labels ?? {}).flatMap(([key, value]) => {
+    if (source.selectionMode === 'brace_map') return value ? [`{${key}: ${value}}`] : [];
     if (source.resource === 'nodes' && value === '') return [key];
     return value ? [`${key}=${value}`] : [key];
   }));
 }
 
-function matchingNamespaces(names: string[], expression: string): string[] {
-  if (!expression || expression === '*') return names;
-  if (names.includes(expression)) return [expression];
+function matchingNamespaces(names: string[], expression: string, matchFromStart = false): string[] {
+  if (!expression || (!matchFromStart && expression === '*')) return names;
+  if (!matchFromStart && names.includes(expression)) return [expression];
   try {
     const pattern = new RegExp(expression);
-    return names.filter((name) => pattern.test(name));
+    return names.filter((name) => matchFromStart ? pattern.exec(name)?.index === 0 : pattern.test(name));
   } catch {
     throw new Error('Invalid namespace pattern; enter a namespace or valid regex.');
   }
@@ -203,7 +211,7 @@ export async function discoverClusterOptions({
     return request;
   };
 
-  const exactNamespace = /^[a-z0-9](?:[-a-z0-9]*[a-z0-9])?$/.test(namespaceExpression)
+  const exactNamespace = !source.namespacePattern && /^[a-z0-9](?:[-a-z0-9]*[a-z0-9])?$/.test(namespaceExpression)
     ? namespaceExpression : null;
   let namespaces: string[] = [];
   if (source.namespaced) {
@@ -217,7 +225,7 @@ export async function discoverClusterOptions({
       const commonNamespaces = [...perClusterNamespaces[0]].filter((name) =>
         perClusterNamespaces.every((candidate) => candidate.has(name)),
       );
-      namespaces = matchingNamespaces(commonNamespaces, namespaceExpression);
+      namespaces = matchingNamespaces(commonNamespaces, namespaceExpression, source.namespacePattern);
     }
   }
 

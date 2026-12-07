@@ -16,7 +16,7 @@ interface ClusterParameterOptionsArgs {
 }
 
 export function useClusterParameterOptions({
-  uuid, clusters, scenarioFields, globalFields,
+  uuid, clusters, scenarioName, scenarioFields, globalFields,
   scenarioValues, globalValues, active,
 }: ClusterParameterOptionsArgs) {
   const [queryStates, setQueryStates] = useState<Record<string, ClusterFieldOptionState>>({});
@@ -44,9 +44,13 @@ export function useClusterParameterOptions({
     if (field.cluster_object_kind_variable) {
       values[field.cluster_object_kind_variable] = fieldValue(field.cluster_object_kind_variable);
     }
-    const source = getClusterOptionSource('', field, values);
+    const source = getClusterOptionSource(scenarioName, field, values);
     if (!source) return null;
-    const namespaceExpression = source.namespaceVariable ? fieldValue(source.namespaceVariable) : '';
+    let namespaceExpression = source.namespaceVariable ? fieldValue(source.namespaceVariable) : '';
+    if (scenarioName === 'vmi-outage' && variable === 'GUEST_PING_POD') {
+      namespaceExpression = namespaceExpression.trim() || fieldValue('NAMESPACE').trim();
+      if (!namespaceExpression) return null;
+    }
     const podName = source.parentVariable ? fieldValue(source.parentVariable) : '';
     return {
       source,
@@ -54,7 +58,7 @@ export function useClusterParameterOptions({
       namespaceExpression,
       podName,
     };
-  }, [uuid, clusters, scenarioFields, globalFields, scenarioValues, globalValues, fieldValue]);
+  }, [uuid, clusters, scenarioName, scenarioFields, globalFields, scenarioValues, globalValues, fieldValue]);
 
   const getFieldStates = (fields: ScenarioField[], global: boolean): Record<string, ClusterFieldOptionState> => {
     const result: Record<string, ClusterFieldOptionState> = {};

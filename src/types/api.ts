@@ -209,7 +209,7 @@ export interface BaseField {
   group?: string;
   mutually_excludes?: string;
   cluster_object?: string;
-  cluster_object_format?: 'single' | 'comma' | 'list' | 'bracket_list';
+  cluster_object_format?: 'single' | 'comma' | 'list' | 'bracket_list' | 'brace_map';
   cluster_object_namespace_variable?: string;
   cluster_object_kind_variable?: string;
   cluster_object_parent_variable?: string;
