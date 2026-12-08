@@ -35,6 +35,7 @@ import { ProviderConfigTab } from './ProviderConfigTab';
 import { UserManagement } from './UserManagement';
 import { RegistriesCard } from './RegistriesCard';
 import { ElasticsearchConfigsCard } from './ElasticsearchConfigsCard';
+import { MCPClientsCard } from './MCPClientManagement';
 import { CloudCredentialsCard } from './CloudCredentialsCard';
 import { WorkspacesCard } from './WorkspacesCard';
 import { BackupRestoreCard } from './BackupRestoreCard';
@@ -359,6 +360,15 @@ export function Settings() {
               <Tab eventKey={8} title={<TabTitleText>Backup & Restore</TabTitleText>}>
                 <div style={{ marginTop: '1.5rem' }}>
                   <BackupRestoreCard />
+                </div>
+              </Tab>
+            )}
+
+            {/* Krkn MCP Clients Tab - Admin Only */}
+            {isAdmin && (
+              <Tab eventKey={9} title={<TabTitleText>Krkn MCP</TabTitleText>}>
+                <div style={{ marginTop: '1.5rem' }}>
+                  <MCPClientsCard onNavigateToGroups={() => setActiveTabKey(1)} />
                 </div>
               </Tab>
             )}
