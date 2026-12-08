@@ -797,6 +797,48 @@ export interface GroupMemberOperationResponse {
   message?: string;
 }
 
+// MCP Client Types (admin-managed service accounts for MCP access)
+
+export interface MCPClientDetails {
+  name: string;
+  description: string;
+  disabled: boolean;
+  groups: string[];
+  /** Empty string ("") when the MCP client has no token */
+  tokenId: string;
+  tokenIssuedAt?: string;
+  tokenExpiresAt?: string;
+  lastUsedAt?: string;
+  createdAt: string;
+}
+
+export interface ListMCPClientsResponse {
+  mcpClients: MCPClientDetails[];
+  total: number;
+  mcpEnabled: boolean;
+}
+
+export interface CreateMCPClientRequest {
+  name: string;
+  description?: string;
+  groups?: string[];
+}
+
+export interface UpdateMCPClientRequest {
+  description?: string;
+  disabled?: boolean;
+  /** REPLACES all group labels; [] clears group membership */
+  groups?: string[];
+}
+
+export interface IssueMCPClientTokenResponse {
+  /** Shown ONCE — never persisted or logged */
+  token: string;
+  tokenId: string;
+  expiresAt: string;
+  message: string;
+}
+
 // Registry Management Types
 
 export type AuthType = 'token' | 'password';
