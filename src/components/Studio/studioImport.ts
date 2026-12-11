@@ -27,6 +27,7 @@ import type {
   ResiliencyScoreConfig,
 } from '../../types/api';
 import { graphRunsApi } from '../../services/graphRunsApi';
+import { TRIGGER_IMAGE } from '../../utils/krknImages';
 
 /**
  * Node-ID contract accepted by the operator's graph-run validation
@@ -313,7 +314,7 @@ export function graphNodeToStudioConfig(
       ? { registryName: node.scenario.registryName }
       : {},
     scenarioName,
-    scenarioImage: node.nodeType === 'trigger' ? 'quay.io/krkn-chaos/krkn-hub:trigger' : node.image ?? `krkn-hub:${scenarioName}`,
+    scenarioImage: node.nodeType === 'trigger' ? TRIGGER_IMAGE : node.image ?? `krkn-hub:${scenarioName}`,
     signature_status: node.scenario?.signature_status,
     scenarioFormValues: { ...(node.env ?? {}) },
     volumes: node.volumes,

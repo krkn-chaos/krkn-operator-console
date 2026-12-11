@@ -6,6 +6,7 @@ import {
   allClustersPassed,
   calculateNodeScoreAverage,
   isScoreCalculating,
+  isScoreNotApplicable,
   toGraphClusterScores,
   SCORE_CALCULATING,
   aggregateResiliencyScores,
@@ -207,6 +208,28 @@ describe('isScoreCalculating', () => {
   });
 });
 
+describe('isScoreNotApplicable', () => {
+  it('returns true when every cluster score is not-applicable', () => {
+    const scores: GraphClusterScore[] = [
+      { clusterName: 'a', calculated: 0, status: 'not-applicable', message: 'graph contains only trigger nodes' },
+      { clusterName: 'b', calculated: 0, status: 'not-applicable', message: 'graph contains only trigger nodes' },
+    ];
+    expect(isScoreNotApplicable(scores)).toBe(true);
+  });
+
+  it('returns false when any cluster has a scored status', () => {
+    const scores: GraphClusterScore[] = [
+      { clusterName: 'a', calculated: 0, status: 'not-applicable' },
+      { clusterName: 'b', calculated: 85, baseline: 80, status: 'pass' },
+    ];
+    expect(isScoreNotApplicable(scores)).toBe(false);
+  });
+
+  it('returns false for empty array', () => {
+    expect(isScoreNotApplicable([])).toBe(false);
+  });
+});
+
 describe('aggregateResiliencyScores', () => {
   it('returns pass when all clusters pass', () => {
     const scores: GraphClusterScore[] = [
@@ -304,5 +327,15 @@ describe('aggregateResiliencyScores', () => {
     ];
     const result = aggregateResiliencyScores(scores);
     expect(result.calculated).toBe(80);
+  });
+
+  it('returns not-applicable for trigger-only graphs instead of a 0-score pass', () => {
+    const scores: GraphClusterScore[] = [
+      { clusterName: 'a', calculated: 0, baseline: 80, status: 'not-applicable', message: 'graph contains only trigger nodes' },
+    ];
+    const result = aggregateResiliencyScores(scores);
+    expect(result.status).toBe('not-applicable');
+    expect(result.calculated).toBe(0);
+    expect(result.message).toContain('graph contains only trigger nodes');
   });
 });

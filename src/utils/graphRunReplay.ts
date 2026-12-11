@@ -1,7 +1,6 @@
 import { cloudCredentialsApi, graphRunsApi, operatorApi } from '../services';
 import type { StudioWorkflow } from '../types/api';
-
-const TRIGGER_IMAGE = 'quay.io/krkn-chaos/krkn-hub:trigger';
+import { TRIGGER_IMAGE } from './krknImages';
 
 export interface GraphRunReplayPayload {
   workflow: StudioWorkflow;
