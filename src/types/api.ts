@@ -191,6 +191,7 @@ export interface BaseField {
   type: FieldType;
   secret?: boolean;
   group?: string;
+  trigger_type?: string;
   mutually_excludes?: string;
 }
 
@@ -891,6 +892,8 @@ export interface AvailableRegistriesResponse {
 export interface GraphScenarioNode {
   workspace?: WorkspaceSelection;
   rollbackEnabled?: boolean;
+  /** Explicit built-in graph node type; trigger nodes wait on event conditions. */
+  nodeType?: 'scenario' | 'trigger';
   /** Optional comment describing the scenario */
   _comment?: string;
   /** Registry-independent scenario identity sent to the operator. */
@@ -983,8 +986,8 @@ export interface ResiliencyScoreResponse {
   calculated: number;
   /** User-defined baseline (same as spec) */
   baseline?: number;
-  /** Pass/fail/no-baseline status */
-  status: 'pass' | 'fail' | 'no-baseline';
+  /** Result status; "not-applicable" means the graph had no scorable scenario nodes */
+  status: 'pass' | 'fail' | 'no-baseline' | 'not-applicable';
   /** Human-readable result message */
   message?: string;
 }
@@ -1009,8 +1012,8 @@ export interface GraphClusterScore {
   calculated: number;
   /** User-defined baseline */
   baseline?: number;
-  /** Pass/fail/no-baseline status for this cluster */
-  status: 'pass' | 'fail' | 'no-baseline';
+  /** Pass/fail/no-baseline status for this cluster; "error" and "not-applicable" are terminal states set by the operator */
+  status: 'pass' | 'fail' | 'no-baseline' | 'calculating' | 'error' | 'not-applicable';
   /** Human-readable result message */
   message?: string;
   /** Per-node score contributions within this cluster (nodeId -> score) */
@@ -1216,8 +1219,10 @@ export interface StudioNode {
   nodeId: string;
   /** Configuration status of the node */
   status: StudioNodeStatus;
+  nodeType?: 'scenario' | 'trigger';
   /** Node configuration (only present when status === 'configured') */
   config?: {
+    nodeType?: 'scenario' | 'trigger';
     /** Registry type (public or private) */
     registryType: 'public' | 'private';
     /** Registry configuration (contains registryName for private registries) */

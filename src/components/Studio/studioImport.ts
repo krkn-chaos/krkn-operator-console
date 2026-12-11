@@ -27,6 +27,7 @@ import type {
   ResiliencyScoreConfig,
 } from '../../types/api';
 import { graphRunsApi } from '../../services/graphRunsApi';
+import { TRIGGER_IMAGE } from '../../utils/krknImages';
 
 /**
  * Node-ID contract accepted by the operator's graph-run validation
@@ -285,6 +286,7 @@ function computeDepths(graph: { [nodeId: string]: GraphScenarioNode }): Map<stri
  * `scenario.name` identity and falling back to the legacy top-level `name`.
  */
 export function resolveScenarioName(node: GraphScenarioNode): string {
+  if (node.nodeType === 'trigger') return 'trigger';
   return node.scenario?.name ?? node.name ?? '';
 }
 
@@ -306,12 +308,13 @@ export function graphNodeToStudioConfig(
 ): NonNullable<StudioNode['config']> {
   const scenarioName = resolveScenarioName(node);
   return {
+    ...(node.nodeType === 'trigger' ? { nodeType: 'trigger' as const } : {}),
     registryType: node.scenario?.private ? 'private' : 'public',
     registryConfig: node.scenario?.registryName
       ? { registryName: node.scenario.registryName }
       : {},
     scenarioName,
-    scenarioImage: node.image ?? `krkn-hub:${scenarioName}`,
+    scenarioImage: node.nodeType === 'trigger' ? TRIGGER_IMAGE : node.image ?? `krkn-hub:${scenarioName}`,
     signature_status: node.scenario?.signature_status,
     scenarioFormValues: { ...(node.env ?? {}) },
     volumes: node.volumes,
@@ -374,6 +377,7 @@ export function reconstructWorkflowFromGraph(
 
     const node: StudioNode = {
       nodeId,
+      ...(scenario.nodeType === 'trigger' ? { nodeType: 'trigger' as const } : {}),
       status: isConfigured ? 'configured' : 'unconfigured',
       position: {
         x: ORIGIN_X + depth * LAYER_X_SPACING,

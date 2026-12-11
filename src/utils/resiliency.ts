@@ -38,6 +38,15 @@ export function isScoreCalculating(scores: GraphClusterScore[]): boolean {
   return scores.some(cs => cs.calculated === SCORE_CALCULATING);
 }
 
+/**
+ * True if every cluster score is marked "not-applicable": the graph contained
+ * only trigger nodes, which never produce resiliency reports, so there is
+ * nothing to score.
+ */
+export function isScoreNotApplicable(scores: GraphClusterScore[]): boolean {
+  return scores.length > 0 && scores.every(cs => cs.status === 'not-applicable');
+}
+
 export function allClustersPassed(scores: GraphClusterScore[]): boolean {
   return scores.every(cs => cs.status === 'pass');
 }
@@ -61,6 +70,18 @@ export function aggregateResiliencyScores(
 ): ResiliencyScoreResponse {
   const avg = scores.reduce((sum, s) => sum + s.calculated, 0) / scores.length;
   const baseline = explicitBaseline ?? scores[0]?.baseline;
+
+  // Trigger-only graphs have nothing to score; report that instead of a
+  // misleading 0-score pass/fail comparison.
+  if (isScoreNotApplicable(scores)) {
+    return {
+      calculated: avg,
+      baseline,
+      status: 'not-applicable',
+      message: scores.map(s => `${s.clusterName}: ${s.message ?? s.status}`).join(', '),
+    };
+  }
+
   const hasFail = scores.some(s => s.status === 'fail');
   const hasNoBaseline =
     baseline == null ||
