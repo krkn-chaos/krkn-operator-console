@@ -620,9 +620,9 @@ export const handlers = [
       title: name,
       description: `Chaos scenario: ${name}`,
       fields: [
-        { name: 'namespace', short_description: 'Target namespace', description: 'Kubernetes namespace to target', variable: 'NAMESPACE', type: 'string', required: true, default: 'default', cluster_object: 'namespace_name' },
+        { name: 'namespace', short_description: 'Target namespace', description: 'Kubernetes namespace to target', variable: 'NAMESPACE', type: 'string', required: true, default: 'default', cluster_object: { source: 'namespace_name' } },
         { name: 'duration', short_description: 'Duration in seconds', description: 'How long the chaos should run', variable: 'DURATION', type: 'number', required: false, default: '60' },
-        { name: 'label_selector', short_description: 'Pod selector', description: 'Label selector for target pods', variable: 'LABEL_SELECTOR', type: 'string', required: false, default: '', cluster_object: 'pod_label_selector', cluster_object_namespace_variable: 'NAMESPACE' },
+        { name: 'label_selector', short_description: 'Pod selector', description: 'Label selector for target pods', variable: 'LABEL_SELECTOR', type: 'string', required: false, default: '', cluster_object: { source: 'pod_label_selector', namespace_variable: 'NAMESPACE' } },
       ],
     });
   }),

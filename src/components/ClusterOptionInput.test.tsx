@@ -11,7 +11,7 @@ describe('ClusterOptionInput', () => {
     const user = userEvent.setup();
     const nodeNameField = nodeScenario.fields.find((entry) => entry.variable === 'NODE_NAME');
     expect(nodeNameField).toBeDefined();
-    const source = getClusterOptionSource(nodeScenario.name, { ...nodeNameField!, type: 'string', cluster_object_format: 'comma' }, {});
+    const source = getClusterOptionSource(nodeScenario.name, { ...nodeNameField!, type: 'string', cluster_object: { source: 'node_name', format: 'comma' } }, {});
     expect(source).not.toBeNull();
     function Field() {
       const [value, setValue] = useState('');

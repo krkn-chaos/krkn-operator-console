@@ -37,8 +37,10 @@
       "short_description": "Node Name",
       "description": "Node name to inject faults in case of targeting a specific node; Can set multiple node names separated by a comma",
       "variable": "NODE_NAME",
-      "cluster_object": "node_name",
-      "cluster_object_format": "comma",
+      "cluster_object": {
+        "source": "node_name",
+        "format": "comma"
+      },
       "type": "string",
       "default": "",
       "validator": "^$|^([a-zA-Z0-9.-_]+(,)?)+[^,]$",

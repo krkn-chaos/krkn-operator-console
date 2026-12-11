@@ -195,6 +195,14 @@ export interface ScenariosResponse {
 
 export type FieldType = 'string' | 'enum' | 'number' | 'file' | 'file_base64' | 'boolean' | 'group';
 
+export interface ClusterObjectMetadata {
+  source: string;
+  kind_variable?: string;
+  namespace_variable?: string;
+  parent_variable?: string;
+  format?: 'single' | 'comma' | 'list' | 'bracket_list' | 'brace_map';
+}
+
 export interface BaseField {
   name: string;
   short_description: string;
@@ -208,11 +216,7 @@ export interface BaseField {
   secret?: boolean;
   group?: string;
   mutually_excludes?: string;
-  cluster_object?: string;
-  cluster_object_format?: 'single' | 'comma' | 'list' | 'bracket_list' | 'brace_map';
-  cluster_object_namespace_variable?: string;
-  cluster_object_kind_variable?: string;
-  cluster_object_parent_variable?: string;
+  cluster_object?: ClusterObjectMetadata;
 }
 
 export interface StringField extends BaseField {

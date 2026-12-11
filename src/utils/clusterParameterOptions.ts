@@ -45,7 +45,7 @@ const namespacedResources = new Set<Resource>(['pods', 'services', 'pvcs', 'vmi'
  * @example
  * const field: ScenarioField = {
  *   name: 'pod-name', variable: 'POD_NAME', short_description: 'Pod name',
- *   description: '', type: 'string', required: false, cluster_object: 'pod_name',
+ *   description: '', type: 'string', required: false, cluster_object: { source: 'pod_name' },
  * };
  * const source = getClusterOptionSource('pod-scenarios', field, {});
  * if (source === null) throw new Error('POD_NAME has no discovery source');
@@ -58,7 +58,8 @@ export function getClusterOptionSource(
 ): ClusterOptionSource | null {
   if (field.type !== 'string' || field.secret || !field.cluster_object) return null;
 
-  const marker = field.cluster_object;
+  const metadata = field.cluster_object;
+  const marker = metadata.source;
   let kind: string;
   let selection: Selection;
   if (marker === 'pod_container_name') {
@@ -68,7 +69,7 @@ export function getClusterOptionSource(
     kind = 'service';
     selection = 'pod_selector';
   } else if (marker === 'object_name' || marker === 'object_label_selector') {
-    kind = String(values[field.cluster_object_kind_variable ?? ''] ?? '').toLowerCase();
+    kind = String(values[metadata.kind_variable ?? ''] ?? '').toLowerCase();
     selection = marker === 'object_name' ? 'name' : 'label';
   } else {
     const match = /^(namespace|node|pod|service|pvc|vmi|service_account)_(name|label_selector)(?:_exclude)?$/.exec(marker);
@@ -81,16 +82,17 @@ export function getClusterOptionSource(
   if (field.validator) {
     try { new RegExp(field.validator); } catch { return null; }
   }
-  const format = field.cluster_object_format;
+  const format = metadata.format;
+  const namespaceVariable = metadata.namespace_variable ?? (namespacedResources.has(resource) ? 'NAMESPACE' : undefined);
   const namespacePattern = scenarioName === 'pod-scenarios'
-    && field.cluster_object_namespace_variable === 'NAMESPACE'
+    && namespaceVariable === 'NAMESPACE'
     && (marker === 'pod_label_selector' || marker === 'pod_label_selector_exclude');
   return {
     resource, selection, namespaced: namespacedResources.has(resource),
     ...(namespacePattern && { namespacePattern: true }),
     ...(format && format !== 'single' && { selectionMode: format }),
-    ...(field.cluster_object_namespace_variable && { namespaceVariable: field.cluster_object_namespace_variable }),
-    ...(field.cluster_object_parent_variable && { parentVariable: field.cluster_object_parent_variable }),
+    ...(namespaceVariable && { namespaceVariable }),
+    ...(metadata.parent_variable && { parentVariable: metadata.parent_variable }),
     ...(field.validator && { validator: field.validator }),
   };
 }
@@ -155,7 +157,7 @@ function matchingNamespaces(names: string[], expression: string, matchFromStart 
  * const uuid = 'target-uuid';
  * const field: ScenarioField = {
  *   name: 'pod-name', variable: 'POD_NAME', short_description: 'Pod name',
- *   description: '', type: 'string', required: false, cluster_object: 'pod_name',
+ *   description: '', type: 'string', required: false, cluster_object: { source: 'pod_name' },
  * };
  * const source = getClusterOptionSource('pod-scenarios', field, {});
  * if (source === null) throw new Error('POD_NAME has no discovery source');

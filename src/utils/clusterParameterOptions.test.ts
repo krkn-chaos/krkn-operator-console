@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { clusterOptionQueryKey, discoverClusterOptions, getClusterOptionSource } from './clusterParameterOptions';
-import type { StringField } from '../types/api';
+import type { ClusterObjectMetadata, StringField } from '../types/api';
 import scenarioGlobals from '../../misc/scenario_globals.json';
 import nodeScenario from '../../misc/scenario_detail.json';
 
@@ -8,16 +8,28 @@ const field = (variable: string): StringField => ({
   name: variable.toLowerCase(), variable, short_description: variable,
   description: '', type: 'string', required: false,
 });
-const marked = (variable: string, cluster_object: string, extra: Partial<StringField> = {}): StringField =>
-  ({ ...field(variable), cluster_object, ...extra });
+const marked = (variable: string, source: string, metadata: Omit<ClusterObjectMetadata, 'source'> = {}, extra: Partial<StringField> = {}): StringField =>
+  ({ ...field(variable), ...extra, cluster_object: { source, ...metadata } });
 
 describe('cluster parameter options', () => {
+  it('uses nested metadata for kind, namespace default, and bracket serialization', () => {
+    const target: StringField = {
+      ...field('OBJECT_NAME'),
+      cluster_object: { source: 'object_name', kind_variable: 'OBJECT_TYPE', format: 'bracket_list' },
+    };
+    expect(getClusterOptionSource('time-scenarios', target, { OBJECT_TYPE: 'pod' })).toMatchObject({
+      resource: 'pods', namespaceVariable: 'NAMESPACE', selectionMode: 'bracket_list',
+    });
+    expect(getClusterOptionSource('time-scenarios', target, { OBJECT_TYPE: 'node' })).toMatchObject({
+      resource: 'nodes', selectionMode: 'bracket_list',
+    });
+  });
+
   it('suggests brace-wrapped pod labels that pass the application-outage validator', async () => {
     const source = getClusterOptionSource('application-outages', marked('POD_SELECTOR', 'pod_label_selector', {
-      cluster_object_format: 'brace_map',
-      cluster_object_namespace_variable: 'NAMESPACE',
-      validator: '\\{[a-zA-Z0-9-_]+\\: [a-zA-Z0-9-_]+\\}',
-    }), { NAMESPACE: 'team-a' });
+      format: 'brace_map',
+      namespace_variable: 'NAMESPACE',
+    }, { validator: '\\{[a-zA-Z0-9-_]+\\: [a-zA-Z0-9-_]+\\}' }), { NAMESPACE: 'team-a' });
 
     const options = await discoverClusterOptions({
       uuid: 'target-1', clusters: [{ operatorName: 'operator-a', clusterName: 'shared' }],
@@ -34,7 +46,7 @@ describe('cluster parameter options', () => {
   it('separates brace-map and plain label suggestion states', () => {
     const plain = getClusterOptionSource('', marked('POD_LABEL', 'pod_label_selector'), {})!;
     const braceMap = getClusterOptionSource('', marked('POD_SELECTOR', 'pod_label_selector', {
-      cluster_object_format: 'brace_map',
+      format: 'brace_map',
     }), {})!;
     const key = (source: typeof plain) => clusterOptionQueryKey(
       'target-1', [{ operatorName: 'operator-a', clusterName: 'shared' }], source, 'team-a', '',
@@ -48,7 +60,7 @@ describe('cluster parameter options', () => {
     ['EXCLUDE_LABEL', 'pod_label_selector_exclude'],
   ])('treats a plain pod-scenario namespace pattern as a prefix for %s', async (variable, marker) => {
     const source = getClusterOptionSource('pod-scenarios', marked(variable, marker, {
-      cluster_object_namespace_variable: 'NAMESPACE',
+      namespace_variable: 'NAMESPACE',
     }), {})!;
     const pods = [
       { metadata: { name: 'team-pod', namespace: 'team', labels: { app: 'team' } } },
@@ -73,7 +85,7 @@ describe('cluster parameter options', () => {
 
   it('separates pod-scenario pattern lookups from exact namespace lookups', () => {
     const label = marked('POD_LABEL', 'pod_label_selector', {
-      cluster_object_namespace_variable: 'NAMESPACE',
+      namespace_variable: 'NAMESPACE',
     });
     const pattern = getClusterOptionSource('pod-scenarios', label, {})!;
     const exact = getClusterOptionSource('pod-network-chaos', label, {})!;
@@ -86,7 +98,7 @@ describe('cluster parameter options', () => {
 
   it('uses field metadata for arbitrary variable names and ignores unmarked familiar names', () => {
     expect(getClusterOptionSource('network-chaos', {
-      ...field('CUSTOM_TARGET'), cluster_object: 'node_label_selector',
+      ...field('CUSTOM_TARGET'), cluster_object: { source: 'node_label_selector' },
     }, {})).toEqual({ resource: 'nodes', selection: 'label', namespaced: false });
     expect(getClusterOptionSource('node-scenarios', field('NODE_NAME'), {})).toBeNull();
   });
@@ -234,13 +246,13 @@ describe('cluster parameter options', () => {
   it('uses comma selection for node-scenarios NODE_NAME and keeps plural field modes', () => {
     const nodeNameField = nodeScenario.fields.find((entry) => entry.variable === 'NODE_NAME');
     expect(nodeNameField).toBeDefined();
-    expect(getClusterOptionSource(nodeScenario.name, { ...nodeNameField!, type: 'string', cluster_object: 'node_name', cluster_object_format: 'comma' }, {})).toMatchObject({
+    expect(getClusterOptionSource(nodeScenario.name, { ...nodeNameField!, type: 'string', cluster_object: { source: 'node_name', format: 'comma' } }, {})).toMatchObject({
       resource: 'nodes', selectionMode: 'comma',
     });
-    expect(getClusterOptionSource('node-scenarios', marked('NODE_NAMES', 'node_name', { cluster_object_format: 'list' }), {})).toMatchObject({
+    expect(getClusterOptionSource('node-scenarios', marked('NODE_NAMES', 'node_name', { format: 'list' }), {})).toMatchObject({
       selectionMode: 'list',
     });
-    expect(getClusterOptionSource('pod-scenarios', marked('POD_NAMES', 'pod_name', { cluster_object_format: 'comma' }), {})).toMatchObject({
+    expect(getClusterOptionSource('pod-scenarios', marked('POD_NAMES', 'pod_name', { format: 'comma' }), {})).toMatchObject({
       selectionMode: 'comma',
     });
   });
@@ -251,7 +263,7 @@ describe('cluster parameter options', () => {
   });
 
   it('omits discovered labels rejected by field validator', async () => {
-    const source = getClusterOptionSource('', marked('NODE_SELECTOR', 'node_label_selector', {
+    const source = getClusterOptionSource('', marked('NODE_SELECTOR', 'node_label_selector', {}, {
       validator: '^$|^.+\\=.+$',
     }), {});
     const result = await discoverClusterOptions({
@@ -268,23 +280,25 @@ describe('cluster parameter options', () => {
     const kubeVirtNameField = scenarioGlobals.fields.find((entry) => entry.variable === 'KUBE_VIRT_NAME');
     expect(kubeVirtNameField).toBeDefined();
 
-    expect(getClusterOptionSource(scenario, marked(kubeVirtNameField!.variable, 'vmi_name'), {})).toEqual({
-      resource: 'vmi', selection: 'name', namespaced: true,
+    expect(getClusterOptionSource(scenario, marked(kubeVirtNameField!.variable, 'vmi_name', {
+      namespace_variable: 'KUBE_VIRT_NAMESPACE',
+    }), {})).toEqual({
+      resource: 'vmi', selection: 'name', namespaced: true, namespaceVariable: 'KUBE_VIRT_NAMESPACE',
     });
   });
 
   it('uses list selections for pod and node OBJECT_NAME in time-scenarios', () => {
-    expect(getClusterOptionSource('time-scenarios', marked('OBJECT_NAME', 'object_name', { cluster_object_kind_variable: 'OBJECT_TYPE', cluster_object_format: 'list' }), { OBJECT_TYPE: 'pod' })).toMatchObject({
+    expect(getClusterOptionSource('time-scenarios', marked('OBJECT_NAME', 'object_name', { kind_variable: 'OBJECT_TYPE', format: 'list' }), { OBJECT_TYPE: 'pod' })).toMatchObject({
       resource: 'pods', selectionMode: 'list',
     });
-    expect(getClusterOptionSource('time-scenarios', marked('OBJECT_NAME', 'object_name', { cluster_object_kind_variable: 'OBJECT_TYPE', cluster_object_format: 'list' }), { OBJECT_TYPE: 'node' })).toMatchObject({
+    expect(getClusterOptionSource('time-scenarios', marked('OBJECT_NAME', 'object_name', { kind_variable: 'OBJECT_TYPE', format: 'list' }), { OBJECT_TYPE: 'node' })).toMatchObject({
       resource: 'nodes', selectionMode: 'list',
     });
   });
 
   it('limits container names to pods listed by a parent field', async () => {
     const source = getClusterOptionSource('', marked('CONTAINER', 'pod_container_name', {
-      cluster_object_parent_variable: 'OBJECT_NAME',
+      parent_variable: 'OBJECT_NAME',
     }), {});
     const listResources = vi.fn(async () => ({ items: [
       { metadata: { name: 'pod-a' }, spec: { containers: [{ name: 'app-a' }] } },
@@ -311,6 +325,6 @@ describe('cluster parameter options', () => {
 
   it('leaves ambiguous selectors editable without unrelated suggestions', () => {
     expect(getClusterOptionSource('service-disruption-scenarios', field('LABEL_SELECTOR'), {})).toBeNull();
-    expect(getClusterOptionSource('time-scenarios', marked('OBJECT_NAME', 'object_name', { cluster_object_kind_variable: 'OBJECT_TYPE' }), { OBJECT_TYPE: 'deployment' })).toBeNull();
+    expect(getClusterOptionSource('time-scenarios', marked('OBJECT_NAME', 'object_name', { kind_variable: 'OBJECT_TYPE' }), { OBJECT_TYPE: 'deployment' })).toBeNull();
   });
 });

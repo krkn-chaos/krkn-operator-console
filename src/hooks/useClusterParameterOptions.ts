@@ -31,7 +31,7 @@ export function useClusterParameterOptions({
   }, [scenarioFields, globalFields, scenarioValues, globalValues]);
 
   const podLabelValues = (marker: string) => [...scenarioFields, ...globalFields]
-    .filter((field) => field.cluster_object === marker)
+    .filter((field) => field.cluster_object?.source === marker)
     .map((field) => fieldValue(field.variable).trim()).filter(Boolean);
   const includedPodLabels = podLabelValues('pod_label_selector');
   const excludedPodLabels = podLabelValues('pod_label_selector_exclude');
@@ -41,8 +41,8 @@ export function useClusterParameterOptions({
     const field = (global ? globalFields : scenarioFields).find((candidate) => candidate.variable === variable);
     if (!field) return null;
     const values = { ...globalValues, ...scenarioValues };
-    if (field.cluster_object_kind_variable) {
-      values[field.cluster_object_kind_variable] = fieldValue(field.cluster_object_kind_variable);
+    if (field.cluster_object?.kind_variable) {
+      values[field.cluster_object.kind_variable] = fieldValue(field.cluster_object.kind_variable);
     }
     const source = getClusterOptionSource(scenarioName, field, values);
     if (!source) return null;
@@ -67,8 +67,8 @@ export function useClusterParameterOptions({
       if (!query) continue;
       const state = queryStates[query.key] ?? { options: [], status: 'idle' as const };
       const podLabel = query.source.resource === 'pods' && query.source.selection === 'label';
-      const omitted = field.cluster_object === 'pod_label_selector_exclude' ? includedPodLabels
-        : field.cluster_object === 'pod_label_selector' ? excludedPodLabels : [];
+      const omitted = field.cluster_object?.source === 'pod_label_selector_exclude' ? includedPodLabels
+        : field.cluster_object?.source === 'pod_label_selector' ? excludedPodLabels : [];
       result[field.variable] = {
         ...state,
         options: state.options.filter((option) => !omitted.includes(option)),
