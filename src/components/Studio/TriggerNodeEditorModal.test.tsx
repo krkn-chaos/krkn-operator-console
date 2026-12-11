@@ -64,7 +64,7 @@ function makeTriggerNode(scenarioFormValues: Record<string, string | number | bo
       registryType: 'public',
       registryConfig: {},
       scenarioName: 'trigger',
-      scenarioImage: 'quay.io/krkn-chaos/krkn-hub:trigger',
+      scenarioImage: 'quay.io/krkn-chaos/krkn-hub-multiarch:trigger',
       scenarioFormValues,
     },
   };

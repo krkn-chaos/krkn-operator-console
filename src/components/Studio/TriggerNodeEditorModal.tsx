@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, FormGroup, Modal, ModalVariant, Spinner, TextInput } from '@patternfly/react-core';
 import { operatorApi } from '../../services/operatorApi';
-import { DynamicFormBuilder } from '../DynamicFormBuilder';
 import type { EnumField, ScenarioField, ScenarioFormValues, StudioNode } from '../../types/api';
+import { TRIGGER_IMAGE } from '../../utils/krknImages';
+import { DynamicFormBuilder } from '../DynamicFormBuilder';
 import { useStudioContext } from './StudioContext';
 
-const TRIGGER_IMAGE = 'quay.io/krkn-chaos/krkn-hub:trigger';
 const TRIGGER_TYPE_FIELD = 'TRIGGER_TYPE';
 const CONDITIONS_JSON_FIELD = 'TRIGGERS_CONDITIONS_JSON';
 const SHARED_TRIGGER_FIELDS = [

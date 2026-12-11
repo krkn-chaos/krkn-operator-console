@@ -1031,8 +1031,8 @@ export interface ResiliencyScoreResponse {
   calculated: number;
   /** User-defined baseline (same as spec) */
   baseline?: number;
-  /** Pass/fail/no-baseline status */
-  status: 'pass' | 'fail' | 'no-baseline';
+  /** Result status; "not-applicable" means the graph had no scorable scenario nodes */
+  status: 'pass' | 'fail' | 'no-baseline' | 'not-applicable';
   /** Human-readable result message */
   message?: string;
 }
@@ -1059,8 +1059,8 @@ export interface GraphClusterScore {
   calculated: number;
   /** User-defined baseline */
   baseline?: number;
-  /** Comparison result, or an unavailable score when extraction failed */
-  status: 'pass' | 'fail' | 'no-baseline' | 'error';
+  /** Pass/fail/no-baseline status for this cluster; "error" and "not-applicable" are terminal states set by the operator */
+  status: 'pass' | 'fail' | 'no-baseline' | 'calculating' | 'error' | 'not-applicable';
   /** Human-readable result message */
   message?: string;
   /** Per-node score contributions within this cluster (nodeId -> score) */

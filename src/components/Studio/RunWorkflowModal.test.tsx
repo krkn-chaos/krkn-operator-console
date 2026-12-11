@@ -69,7 +69,7 @@ const triggerNode: StudioNode = {
     registryType: 'public',
     registryConfig: {},
     scenarioName: 'trigger',
-    scenarioImage: 'quay.io/krkn-chaos/krkn-hub:trigger',
+    scenarioImage: 'quay.io/krkn-chaos/krkn-hub-multiarch:trigger',
     scenarioFormValues: { TRIGGERS_CONDITIONS_JSON: '[]' },
   },
 };

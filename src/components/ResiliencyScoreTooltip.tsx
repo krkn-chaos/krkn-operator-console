@@ -23,9 +23,10 @@ import {
   CheckCircleIcon,
   ExclamationTriangleIcon,
   ExclamationCircleIcon,
+  QuestionCircleIcon,
 } from '@patternfly/react-icons';
 import type { GraphClusterScore } from '../types/api';
-import { getScoreColor, formatScore, isScoreCalculating } from '../utils/resiliency';
+import { getScoreColor, formatScore, isScoreCalculating, isScoreNotApplicable } from '../utils/resiliency';
 
 /** Props for the ResiliencyScoreTooltip component */
 export interface ResiliencyScoreTooltipProps {
@@ -194,6 +195,23 @@ export function ResiliencyScoreTooltip({
     return (
       <Tooltip content={<div style={{ maxWidth: '260px' }}><PerClusterBreakdown scores={scores} effectiveBaseline={explicitBaseline ?? 0} useInfoColor strictPassFail={strictPassFail} /></div>}>
         <Label className={labelClassName} isCompact={isCompact} color="grey">Unavailable</Label>
+  // Nothing to score: the graph contained only trigger nodes, which never
+  // produce resiliency reports.
+  if (isScoreNotApplicable(scores)) {
+    return (
+      <Tooltip
+        content={
+          <div style={{ maxWidth: '260px' }}>
+            <div style={{ fontWeight: 'bold', fontSize: '13px', marginBottom: '4px' }}>Resiliency Score: N/A</div>
+            <div style={{ fontSize: '11px' }}>
+              {scores[0]?.message ?? 'Resiliency scoring is not applicable: the graph contains only trigger nodes.'}
+            </div>
+          </div>
+        }
+      >
+        <Label className={labelClassName} isCompact={isCompact} color="grey" icon={<QuestionCircleIcon />}>
+          N/A
+        </Label>
       </Tooltip>
     );
   }

@@ -807,7 +807,7 @@ describe('StudioContext', () => {
           registryType: 'public',
           registryConfig: {},
           scenarioName: 'trigger',
-          scenarioImage: 'quay.io/krkn-chaos/krkn-hub:trigger',
+          scenarioImage: 'quay.io/krkn-chaos/krkn-hub-multiarch:trigger',
           scenarioFormValues: { TRIGGERS_CONDITIONS_JSON: conditionConfig },
           resiliencyWeight: 2,
         },
@@ -1422,7 +1422,7 @@ describe('StudioContext', () => {
           registryType: 'public',
           registryConfig: {},
           scenarioName: 'trigger',
-          scenarioImage: 'quay.io/krkn-chaos/krkn-hub:trigger',
+          scenarioImage: 'quay.io/krkn-chaos/krkn-hub-multiarch:trigger',
           scenarioFormValues: {
             TRIGGERS_CONDITIONS_JSON: conditions,
             TRIGGERS_MODE: 'all_of',

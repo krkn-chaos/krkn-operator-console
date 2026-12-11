@@ -211,7 +211,7 @@ describe('reconstructWorkflowFromGraph', () => {
     expect(triggerNode?.config).toMatchObject({
       nodeType: 'trigger',
       scenarioName: 'trigger',
-      scenarioImage: 'quay.io/krkn-chaos/krkn-hub:trigger',
+      scenarioImage: 'quay.io/krkn-chaos/krkn-hub-multiarch:trigger',
       scenarioFormValues: {
         TRIGGERS_CONDITIONS_JSON: conditions,
         TRIGGERS_MODE: 'any_of',
