@@ -1,27 +1,27 @@
-# Graph Report - krkn-operator-console-dex-worktree  (2026-11-30)
+# Graph Report - krkn-operator-console  (2026-12-17)
 
 ## Corpus Check
-- 413 files · ~330,877 words
+- 476 files · ~377,403 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 29 file(s) not represented in the graph (top: .css 16, (none) 7, .jsonl 2)
+- Unclassified: 14 file(s) not represented in the graph (top: (none) 8, .jsonl 2, .example 1)
 
 ## Summary
-- 2597 nodes · 7037 edges · 150 communities (136 shown, 14 thin omitted)
-- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 69 edges (avg confidence: 0.87)
+- 3605 nodes · 8732 edges · 189 communities (172 shown, 17 thin omitted)
+- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 69 edges (avg confidence: 0.86)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `27ab737b`
+- Built from commit: `4615f034`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- CreateRun.tsx
+- configModel.ts
 - operatorApi.ts
 - ClusterMultiSelector.tsx
 - krknAiState.ts
-- Settings.tsx
-- groupsApi.ts
+- BackupRestoreCard.tsx
+- @patternfly/react-core
 - resiliencyHistoryReport.ts
 - vitest
 - elasticsearchApi.ts
@@ -30,39 +30,39 @@
 - handlers.ts
 - Completed Tasks
 - API Endpoints
-- cloudCredentialsApi.ts
+- CloudCredentialsCard.tsx
 - provider.ts
-- ResiliencyHistoryChart.tsx
+- ResiliencyHistoryPage.tsx
 - GraphRunDetail.tsx
-- UsersCard.tsx
-- api.ts
-- RunCategoryActions.tsx
-- ScenarioRunDetailModal.tsx
+- App.tsx
+- VisualizeInstallCard
+- RollbackMenuAction.tsx
+- NodeDetailModal.tsx
 - Provider Configuration API Specification
-- DynamicFormBuilder.tsx
+- CategoryResponse
 - ElasticsearchDataView.tsx
-- IdentityManagement
-- @patternfly/react-icons
+- IdentityManagement.tsx
+- ViewGroupMembersModal
 - ElasticsearchAlertsTab.tsx
 - krknAiApi.ts
-- App.tsx
-- cloudProviderUtils.ts
-- authService
-- StudioCanvas.tsx
+- App
+- ScenarioDetail
+- AuthService
+- @patternfly/react-core
 - ResiliencyHistoryConfigurationTooltip.tsx
 - authService.ts
 - Frontend Authentication Tasks - Import Guide
 - package.json
 - RunDetail.tsx
 - websocketHandlers.ts
-- websocketService
+- WebSocketService
 - WorkspacesCard.tsx
-- FilesTable.tsx
+- containers
 - registriesApi.ts
-- StudioContext.tsx
-- Login.tsx
+- detectCircularDependencies
+- AuthContext.tsx
 - ScenarioExplorer.tsx
-- react
+- cloudProviderUtils.ts
 - components/JobsList.test.tsx
 - graphRunsApi.ts
 - CLAUDE.md - Project Instructions
@@ -71,177 +71,216 @@
 - Deployment Scripts
 - componentsApi.ts
 - GraphRunDetail.test.tsx
-- Studio/index.ts
-- BaseApiClient
+- Studio.tsx
+- VisualizeInstallCard.tsx
 - KrknAIApiClient
-- workflowsApi.ts
+- workflowsApi.test.ts
 - compilerOptions
 - Krkn Operator Console - Architecture
 - dependencies
 - Krkn Operator Console - Requirements
 - ScenarioConfigStep.tsx
-- AuthContext.tsx
-- apiClient.ts
-- FileForm.tsx
+- @patternfly/react-table
+- BaseApiClient
+- FilesTable.tsx
 - KrknAIPage.test.tsx
 - useScenarioRunsPoller.ts
-- ResiliencyHistoryPage.tsx
+- with
 - studioImport.ts
 - useKrknAIOrigins.ts
 - krknAiArchive.ts
 - UI Style Guide
 - index.tsx
-- krknAiWebsocketHandlers.ts
-- JobsList.tsx
+- clusterParameterOptions.ts
+- resiliency.ts
 - ScenarioHealthCharts.tsx
-- useReportActions.ts
-- useNotifications
-- TargetsList.tsx
+- with
+- react
+- App.tsx
 - MockWebSocket
 - scripts
 - KrknOperatorTarget CRUD API - Frontend Requirements
-- BackupRestoreCard.tsx
-- CategoryResponse
-- CloudCredentialsCard.tsx
-- useWebSocket.ts
-- identityApi
-- terminalValidation.ts
-- IdentityManagement.tsx
-- StudioWorkflow
+- backupRestoreApi.ts
+- resiliencyHistoryUtils.ts
+- ResiliencyHistoryChart.tsx
+- useWebSocket.test.tsx
+- Login.tsx
+- ScenarioDetail.tsx
+- Login.tsx
+- steps
 - UserManagement.test.tsx
-- useScenarioRunDetail.test.tsx
+- schemaParser.ts
 - mockServiceWorker.js
 - Development
 - Functional Requirements
-- @patternfly/react-core
+- useClusterDiscovery.ts
 - 4. Update Target
-- ScenariosRequest
-- AppContext.test.tsx
+- ScenarioDetail.test.tsx
+- services/index.ts
 - REQUIREMENTS.md
 - 1. Create Target
 - 5. Delete Target
-- AppContext.tsx
-- __tests__/RunCategoryActions.test.tsx
-- services/index.ts
+- krknAiWebsocketHandlers.ts
+- ScenarioRunDetailModal.tsx
+- RegistriesCard
 - compilerOptions
 - 2. List Targets
 - 3. Get Target by UUID
 - Error Responses
 - FAQ
-- ScenarioDetail.tsx
+- labels
 - Agent Instructions
-- FileForm.test.tsx
+- steps
 - FitnessChart.tsx
 - 2. API Endpoints Integration
 - 6. Non-Functional Requirements
 - description
-- LoadWorkflowSelect.test.tsx
-- schemaParser.ts
+- useNotifications
+- steps
 - allowScripts
 - 3. UI Components
 - 7. Deployment
 - 9. Testing Requirements
-- EditGroupModal.tsx
-- setup.ts
+- components/index.ts
+- @testing-library/jest-dom
 - TARGET_PROVIDER_CONFIG_SPEC.md
 - krknAiHandlers.ts
-- Registry Management Endpoints
-- LogViewer.tsx
+- OIDC_KEYCLOAK_TEST.md
+- labels
 - vite-env.d.ts
-- msw
+- CreateRun
 - build-and-push.sh
 - deploy-k8s.sh
 - dev-setup.sh
 - logs.sh
 - test-local-docker.sh
 - undeploy-k8s.sh
-- useActiveRunsPoller.test.tsx
-- ActiveRunsSummary.tsx
-- ResiliencyScoreTooltip.tsx
-- config.ts
-- User Management Endpoints
+- AppContext.tsx
+- TriggerNodeEditorModal.tsx
+- labels
+- steps
+- HealthChecksEditor.tsx
+- App.test.tsx
+- WizardStepper
+- stale.yml
+- KrknAIRunSummary
+- targetAvailability.ts
+- EditGroupModal
+- JobsList
+- Studio/WorkflowDetailsPanel.test.tsx
+- TargetsList
+- needs-rebase.yml
+- EditorRemovals.test.tsx
+- JobsList.tsx
+- VisualizeInstallCard
+- RunCategoryActions
+- ClusterComponentsEditor.tsx
+- CreateRun.tsx
+- UsersCard
+- slash-to-add-label.yml
+- ResiliencyScoreModal.tsx
+- ManagedFileSelect.tsx
+- ScenariosList.tsx
+- ClusterPermissionsTable.tsx
+- useCategoryManagementPage
+- CreateGroupModal
+- KrknAIScenarioDetail
+- LogViewer
+- FileForm
+- Settings
+- FitnessFunctionEditor.tsx
+- Test connection
+- ClusterOptionInput
+- react-router-dom
+- vite
+- FileInfo
+- StudioNodeEditorModal.test.tsx
+- useFileManagementPage
+- LoadWorkflowSelect.tsx
+- LogTerminal.tsx
 - ResiliencyScoreBox.tsx
-- useKrknAIOrigins.test.ts
-- fieldUtils.ts
-- main.tsx
-- Best Practices
+- TriggerNodeEditorModal
+- FileForm.test.tsx
+- WorkflowDetailsPanel
+- triggerSecrets.test.ts
+- startScenarioReplay
 
 ## God Nodes (most connected - your core abstractions)
-1. `vitest` - 161 edges
-2. `react` - 129 edges
-3. `@patternfly/react-core` - 115 edges
-4. `@testing-library/react` - 112 edges
-5. `operatorApi` - 80 edges
-6. `useNotifications()` - 73 edges
-7. `@patternfly/react-icons` - 71 edges
-8. `@testing-library/user-event` - 67 edges
-9. `OperatorApiClient` - 49 edges
-10. `authService` - 42 edges
+1. `vitest` - 181 edges
+2. `react` - 141 edges
+3. `@testing-library/react` - 122 edges
+4. `@patternfly/react-core` - 121 edges
+5. `operatorApi` - 92 edges
+6. `@patternfly/react-icons` - 74 edges
+7. `@testing-library/user-event` - 74 edges
+8. `useNotifications()` - 71 edges
+9. `OperatorApiClient` - 50 edges
+10. `App()` - 43 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Phase 3: State Management ✅` --references--> `useAppContext()`  [INFERRED]
-  spec.orig/agent-specs/PROGRESS-MVP.md → src/context/AppContext.tsx
 - `Request Body` --references--> `CreateTargetRequest`  [INFERRED]
   spec.orig/REQUIREMENTS.md → src/types/api.ts
 - `Description` --references--> `ScenariosRequest`  [INFERRED]
   spec.orig/agent-specs/REQUIREMENTS-MVP.md → src/types/api.ts
+- `Phase 3: State Management ✅` --references--> `useAppContext()`  [INFERRED]
+  spec.orig/agent-specs/PROGRESS-MVP.md → src/context/AppContext.tsx
 - `Phase 4: Custom Hooks ✅` --references--> `useTargetPoller()`  [INFERRED]
   spec.orig/agent-specs/PROGRESS-MVP.md → src/hooks/useTargetPoller.ts
-- `Error state` --references--> `useNotifications()`  [INFERRED]
-  src/UI_STYLE_GUIDE.md → src/hooks/useNotifications.ts
+- `Tables` --references--> `usePagination()`  [INFERRED]
+  src/UI_STYLE_GUIDE.md → src/hooks/usePagination.ts
 
 ## Import Cycles
 - None detected.
 
-## Communities (150 total, 14 thin omitted)
+## Communities (189 total, 17 thin omitted)
 
-### Community 0 - "CreateRun.tsx"
-Cohesion: 0.06
-Nodes (57): yaml, ClusterComponentsEditor(), ClusterComponentsEditorProps, ComponentLocation, NamespaceComponent, withDisabledFlag(), withNamespaceDisabled(), componentData() (+49 more)
+### Community 0 - "configModel.ts"
+Cohesion: 0.15
+Nodes (14): componentData(), createEditableConfigDraft(), documentValue(), FitnessValueType, GeneticSettingsDraft, numberValue(), numericError(), record() (+6 more)
 
 ### Community 1 - "operatorApi.ts"
-Cohesion: 0.05
-Nodes (28): FileSelectorProps, mockAvailableFiles, ResiliencyScoreModal(), ResiliencyScoreModalProps, OperatorApiClient, mockFetch, AvailableCommandsResponse, AvailableFilesResponse (+20 more)
+Cohesion: 0.03
+Nodes (40): queryResult, ResiliencyScoreModalProps, TerminalContentProps, mockUseClusterDiscovery, OperatorApiClient, parseRollbackAvailability(), rollbackStates, mockFetch (+32 more)
 
 ### Community 2 - "ClusterMultiSelector.tsx"
-Cohesion: 0.20
-Nodes (13): ClusterHealthIndicator(), ClusterHealthIndicatorProps, healthStatusDetails, ClusterMultiSelector(), ClusterMultiSelectorProps, clusters, renderSelector(), ClusterOption (+5 more)
+Cohesion: 0.29
+Nodes (9): ClusterMultiSelector(), handleSelectAll(), isSelected(), ClusterMultiSelectorProps, clusters, renderSelector(), RunWorkflowModalProps, Cluster (+1 more)
 
 ### Community 3 - "krknAiState.ts"
-Cohesion: 0.12
-Nodes (35): buildState(), capturePartialMeasurements(), clone(), commitScenario(), configFiles, configs, createPreviewAiRun(), deletePreviewAiRun() (+27 more)
+Cohesion: 0.10
+Nodes (40): yaml@^2.9.1, yaml, buildState(), capturePartialMeasurements(), clone(), commitScenario(), configFiles, configs (+32 more)
 
-### Community 4 - "Settings.tsx"
-Cohesion: 0.25
-Nodes (10): AdminOnly(), AdminOnlyProps, useCategoryManagementPage(), ProviderConfigTab(), RegistriesCard(), Settings(), SignatureVerificationSettings(), UserManagement() (+2 more)
+### Community 4 - "BackupRestoreCard.tsx"
+Cohesion: 0.23
+Nodes (11): ArchiveType, BackupRestoreCard(), handleDownloadBackup(), handleFileChange(), handleRemoteSourceChange(), handleRestoreConfirm(), formatBytes(), getArchiveType() (+3 more)
 
-### Community 5 - "groupsApi.ts"
-Cohesion: 0.17
-Nodes (10): AddMembersModalProps, groupsApi, AddGroupMemberRequest, CreateGroupRequest, GroupMemberDetails, GroupMemberOperationResponse, GroupOperationResponse, ListGroupMembersResponse (+2 more)
+### Community 5 - "@patternfly/react-core"
+Cohesion: 0.14
+Nodes (17): @patternfly/react-core, @patternfly/react-icons, AddMembersModalProps, CreateGroupModalProps, EditGroupModalProps, configEntryCellStyle, GroupsCardProps, mockGroups (+9 more)
 
 ### Community 6 - "resiliencyHistoryReport.ts"
-Cohesion: 0.13
-Nodes (44): jspdf, addPageFooters(), buildResiliencyHistoryPdf(), buildSnapshotRows(), clusterDisplayName(), collectConfigurations(), COLORS, ConfigurationRunType (+36 more)
+Cohesion: 0.12
+Nodes (45): jspdf, addPageFooters(), buildResiliencyHistoryPdf(), buildSnapshotRows(), clusterDisplayName(), collectConfigurations(), COLORS, ConfigurationRunType (+37 more)
 
 ### Community 7 - "vitest"
-Cohesion: 0.07
-Nodes (22): @testing-library/react, @testing-library/user-event, vitest, appMocks, groupsResponse, mockCredentials, filesResponse, defaultProps (+14 more)
+Cohesion: 0.06
+Nodes (27): @testing-library/react, @testing-library/user-event, vitest, groupsResponse, makeRect(), filesResponse, SerializedGeneticBudget, fileField (+19 more)
 
 ### Community 8 - "elasticsearchApi.ts"
-Cohesion: 0.10
-Nodes (21): ElasticsearchAlertsTabProps, configEntryCellStyle, ElasticsearchConfigForm(), ElasticsearchConfigFormProps, ElasticsearchConfigsCard(), groupIdentifier(), mockAlertsResult, mockConfigs (+13 more)
+Cohesion: 0.09
+Nodes (24): ElasticsearchAlertsTabProps, config, renderAlerts(), result, showError, ElasticsearchConfigFormProps, mockAlertsResult, mockConfigs (+16 more)
 
 ### Community 9 - "websocketService.ts"
 Cohesion: 0.13
-Nodes (13): mockConnectionState, mockDispatch, mockGraphRuns, sendWsMessage(), graphJob, mockConnectionState, scenarioJob, DEFAULT_OPTIONS (+5 more)
+Nodes (23): LogViewerProps, defaultProps, graphJob, mockConnectionState, scenarioJob, EMPTY_CATEGORIES, EMPTY_FILTERS, EMPTY_PAGINATION (+15 more)
 
 ### Community 10 - "API Documentation"
-Cohesion: 0.11
-Nodes (17): 400 Bad Request, 401 Unauthorized, 403 Forbidden, 404 Not Found, 409 Conflict, 500 Internal Server Error, API Documentation, Authentication (+9 more)
+Cohesion: 0.05
+Nodes (37): 400 Bad Request, 401 Unauthorized, 403 Forbidden, 404 Not Found, 409 Conflict, 500 Internal Server Error, API Documentation, Authentication (+29 more)
 
 ### Community 11 - "handlers.ts"
 Cohesion: 0.07
-Nodes (28): msw, handlers, mockCategories, mockClusters, mockDummyWorkflowDetail, mockFiles, mockGraphRunDetails, mockGraphRuns (+20 more)
+Nodes (30): msw, config, handlers, mockCategories, mockClusters, mockDummyWorkflowDetail, mockFiles, mockGraphRunDetails (+22 more)
 
 ### Community 12 - "Completed Tasks"
 Cohesion: 0.05
@@ -251,185 +290,181 @@ Nodes (35): API Integration, Architecture Summary, Completed Tasks, Components C
 Cohesion: 0.05
 Nodes (37): Access Control, Access Control, Account Features, Admin Role, Advanced User Management, API Endpoints, Audit and Compliance, Base URL (+29 more)
 
-### Community 14 - "cloudCredentialsApi.ts"
-Cohesion: 0.17
-Nodes (10): CloudCredentialFormProps, cloudCredentialsApi, fetchJson(), mockFetchJson, CloudCredential, CloudCredentialOperationResponse, CloudCredentialProvider, CreateCloudCredentialRequest (+2 more)
+### Community 14 - "CloudCredentialsCard.tsx"
+Cohesion: 0.09
+Nodes (21): CloudCredentialForm(), buildProviderFields(), handleSubmit(), validateGcpJson(), CloudCredentialFormProps, CloudCredentialsCard(), credentialAccessLabel(), credentialsCellStyle (+13 more)
 
 ### Community 15 - "provider.ts"
-Cohesion: 0.18
-Nodes (10): providersApi, CreateProviderConfigResponse, GetProviderConfigResponse, ListProvidersResponse, ProviderConfigData, ProviderErrorResponse, SubmitProviderConfigRequest, SubmitProviderConfigResponse (+2 more)
+Cohesion: 0.12
+Nodes (17): ProviderConfigTab(), ProviderConfigTabProps, ADMIN_ONLY_TAB_KEYS, SETTINGS_TAB_KEYS, ProvidersApi, providersApi, CreateProviderConfigResponse, GetProviderConfigResponse (+9 more)
 
-### Community 16 - "ResiliencyHistoryChart.tsx"
-Cohesion: 0.11
-Nodes (31): ActiveTooltip, ChartDomain, CLUSTER_COLORS, formatDate(), formatDateTick(), formatDelta(), getFullDomain(), getScoreTicks() (+23 more)
+### Community 16 - "ResiliencyHistoryPage.tsx"
+Cohesion: 0.14
+Nodes (17): AppliedFilters, clusterIdentity(), ClusterOption, hasHistoryData(), ResiliencyHistoryPage(), applyFilters(), exportPdf(), invalidateQuery() (+9 more)
 
 ### Community 17 - "GraphRunDetail.tsx"
-Cohesion: 0.31
-Nodes (8): ClusterScoresSection(), getLayoutedElements(), GraphRunDetail(), GraphRunDetailProps, nodeTypes, ScenarioNode(), downloadJson(), getScoreLevel()
+Cohesion: 0.20
+Nodes (8): getLayoutedElements(), GraphRunDetail(), handleExport(), GraphRunDetailProps, nodeTypes, ScenarioRunDetailModal(), handleExport(), downloadJson()
 
-### Community 18 - "UsersCard.tsx"
-Cohesion: 0.12
-Nodes (21): ChangePasswordForm(), ChangePasswordFormProps, mockGroups, mockUsers, UserDetails(), UserDetailsProps, UserForm(), UserFormProps (+13 more)
-
-### Community 19 - "api.ts"
-Cohesion: 0.06
-Nodes (34): BaseField, BooleanField, CreateFileRequest, CreateFileResponse, DEFAULT_WORKLOAD_IMAGE_TAGS, ErrorResponse, ErrorType, FileBase64Field (+26 more)
-
-### Community 20 - "RunCategoryActions.tsx"
+### Community 18 - "App.tsx"
 Cohesion: 0.11
-Nodes (23): RollbackActions(), RollbackActionsProps, canExecuteRollback(), RollbackAttempt, RollbackConfirmation(), RollbackMenuAction(), RollbackMenuActionProps, job (+15 more)
+Nodes (21): ChangePasswordFormProps, mockGroups, mockUsers, UserDetails(), UserDetailsProps, UserForm(), handleSubmit(), validate() (+13 more)
 
-### Community 21 - "ScenarioRunDetailModal.tsx"
-Cohesion: 0.12
-Nodes (18): JobDiagnosticAlert(), JobDiagnosticAlertProps, LogViewer(), formatTimestamp(), NodeDetailModal(), NodeDetailModalProps, ReportDownloadButton(), ReportDownloadButtonProps (+10 more)
+### Community 19 - "VisualizeInstallCard"
+Cohesion: 0.05
+Nodes (40): fetchJson(), mockFetchJson, AddGroupMemberRequest, BaseField, BooleanField, DEFAULT_WORKLOAD_IMAGE_TAGS, ElasticsearchSortOrder, ErrorResponse (+32 more)
+
+### Community 20 - "RollbackMenuAction.tsx"
+Cohesion: 0.13
+Nodes (18): RollbackActions(), RollbackActionsProps, job, canExecuteRollback(), RollbackAttempt, RollbackConfirmation(), RollbackMenuAction(), RollbackMenuActionProps (+10 more)
+
+### Community 21 - "NodeDetailModal.tsx"
+Cohesion: 0.23
+Nodes (7): formatTimestamp(), NodeDetailModal(), NodeDetailModalProps, mockGetScenarioRunStatus, ClusterJobPhase, NodeStatus, getJobPhaseDisplay()
 
 ### Community 22 - "Provider Configuration API Specification"
 Cohesion: 0.06
 Nodes (30): 1. List Available Providers (Optional), 1. List Providers, 2. Create Config Request, 2. Get Provider Config Status, 2. Update Provider Status, 3. Create Provider Config Request, 3. Poll for Completion, 3. Update Provider Configuration (+22 more)
 
-### Community 23 - "DynamicFormBuilder.tsx"
-Cohesion: 0.18
-Nodes (15): DynamicFormBuilder(), DynamicFormBuilderProps, ScrollableFieldGroup(), DynamicFormBuilderWithTracking(), DynamicFormBuilderWithTrackingProps, ScrollableFieldGroupWithTracking(), ScenarioParameterSectionsProps, ScenarioConfigStepProps (+7 more)
+### Community 23 - "CategoryResponse"
+Cohesion: 0.17
+Nodes (25): CategoryFormProps, ClusterAwareField(), ClusterAwareFieldProps, ClusterOptionInputProps, DynamicFormBuilderProps, DynamicFormBuilderWithTracking(), DynamicFormBuilderWithTrackingProps, ScrollableFieldGroupWithTracking() (+17 more)
 
 ### Community 24 - "ElasticsearchDataView.tsx"
-Cohesion: 0.10
-Nodes (28): buildClusterConfigRows(), buildPodRecoveryData(), ClusterConfigTable(), displayValue(), ElasticsearchDataView(), FILTER_CATEGORIES, findExpectedRecoveryTime(), flattenEntries() (+20 more)
+Cohesion: 0.07
+Nodes (43): ElasticsearchConfigForm(), groupIdentifier(), buildClusterConfigRows(), buildPodRecoveryData(), ClusterConfigTable(), displayValue(), ElasticsearchDataView(), buildFilters() (+35 more)
 
-### Community 25 - "IdentityManagement"
-Cohesion: 0.18
-Nodes (13): AccountLoadState(), failure(), groupDiscoveryMode(), hasMapping(), IdentityManagement(), confirmAction(), confirmMapping(), loadMoreRemoteGroups() (+5 more)
+### Community 25 - "IdentityManagement.tsx"
+Cohesion: 0.09
+Nodes (26): AccountLoadState(), emptyProvider, failure(), groupDiscoveryMode(), hasMapping(), IdentityManagement(), confirmAction(), confirmMapping() (+18 more)
 
-### Community 26 - "@patternfly/react-icons"
-Cohesion: 0.20
-Nodes (11): @patternfly/react-icons, AddMembersModal(), ClusterConflictWarningProps, EditGroupModal(), ErrorDisplayProps, GroupsCard(), GroupsCardProps, ProtectedRouteProps (+3 more)
+### Community 26 - "ViewGroupMembersModal"
+Cohesion: 0.28
+Nodes (5): AddMembersModal(), ViewGroupMembersModal(), handleConfirmRemove(), handleMembersAdded(), loadMembers()
 
 ### Community 27 - "ElasticsearchAlertsTab.tsx"
-Cohesion: 0.13
-Nodes (23): ALERT_FILTER_OPTIONS, alertSeverity(), alertSeverityColor(), AlertSortColumn, alertSummaryField(), ElasticsearchAlertsTab(), formatAlertCreatedAt(), formatAlertFields() (+15 more)
+Cohesion: 0.11
+Nodes (27): ALERT_FILTER_OPTIONS, alertSeverity(), alertSeverityColor(), AlertSortColumn, alertSummaryField(), ElasticsearchAlertsTab(), removeFilters(), runQuery() (+19 more)
 
 ### Community 28 - "krknAiApi.ts"
-Cohesion: 0.11
-Nodes (26): RunDetailProps, ScenarioExplorerProps, KrknAiArchiveSnapshot, PreviewKrknAIRun, KrknAIApiRequestOptions, KrknAIArtifactStatus, KrknAIConfigRequest, KrknAIConfigResponse (+18 more)
-
-### Community 29 - "App.tsx"
 Cohesion: 0.15
-Nodes (19): Phase 4: Custom Hooks ✅, App(), JobsList(), JobsListProps, LoadingScreen(), RegistrySelector(), studioLeaveGuard, useAppContext() (+11 more)
+Nodes (18): KrknAIApiRequestOptions, KrknAIArtifactStatus, KrknAIConfigRequest, KrknAIConfigResponse, KrknAIConfigValidationOptions, KrknAIConfigValidationResponse, KrknAIDiscoveryRequest, KrknAIDiscoveryResponse (+10 more)
 
-### Community 30 - "cloudProviderUtils.ts"
-Cohesion: 0.18
-Nodes (14): CLOUD_DISABLED_FIELDS, CLOUD_ENV_VAR_PREFIXES, CLOUD_TYPE_DESCRIPTION_TAGS, CLOUD_TYPE_FIELD_MATCHERS, descriptionMatchesCloudType(), EnumLikeField, fieldMatchesCloudType(), filterFieldsByCloudType() (+6 more)
+### Community 29 - "App"
+Cohesion: 0.07
+Nodes (12): App(), checkStudioGuard(), handleCreateJob(), handleNavigateToCategories(), handleNavigateToElasticsearchData(), handleNavigateToFiles(), handleNavigateToHome(), handleNavigateToKrknAI() (+4 more)
 
-### Community 31 - "authService"
-Cohesion: 0.15
-Nodes (7): AuthState, authService, AuthSession, clearAuthStorage(), emptySession(), parseCookieSession(), User
+### Community 30 - "ScenarioDetail"
+Cohesion: 0.13
+Nodes (12): readFileAsBase64(), ScenarioDetail(), applyCloudCredential(), executeScenarioRun(), handleConflictContinue(), handleFormChange(), handleKeyboardRunScenario(), handlePreview() (+4 more)
 
-### Community 32 - "StudioCanvas.tsx"
-Cohesion: 0.15
-Nodes (15): reactflow, DeletableEdge(), edgeTypes, nodeTypes, StudioCanvas(), StudioCanvasProps, StudioNode(), formatValue() (+7 more)
+### Community 31 - "AuthService"
+Cohesion: 0.16
+Nodes (7): AuthState, AuthService, AuthSession, clearAuthStorage(), hasLegacyAuth(), parseCookieSession(), User
+
+### Community 32 - "@patternfly/react-core"
+Cohesion: 0.08
+Nodes (16): reactflow@^11.11.4, reactflow, DeletableEdge(), edgeTypes, nodeTypes, StudioCanvasProps, StudioNode(), formatValue() (+8 more)
 
 ### Community 33 - "ResiliencyHistoryConfigurationTooltip.tsx"
 Cohesion: 0.13
-Nodes (19): ConfigRows(), ConfigurationRunType, displayValue(), GraphConfiguration(), GraphNode(), ResiliencyHistoryConfigurationTooltip(), RunConfiguration, ScenarioConfiguration() (+11 more)
+Nodes (16): ConfigRows(), ConfigurationRunType, displayValue(), GraphConfiguration(), GraphNode(), ResiliencyHistoryConfigurationTooltip(), RunConfiguration, ScenarioConfiguration() (+8 more)
 
 ### Community 34 - "authService.ts"
-Cohesion: 0.17
-Nodes (16): AuthContextValue, { createRootMock, workerStartMock }, AUTH_STORAGE_KEY_LIST, AuthSessionRecord, hasLegacyAuth(), readLegacySession(), readUserFromStorage(), AUTH_SESSION_STORAGE_KEY (+8 more)
+Cohesion: 0.15
+Nodes (17): AuthContextValue, { createRootMock, workerStartMock }, AUTH_STORAGE_KEY_LIST, AuthSessionRecord, emptySession(), readLegacySession(), readUserFromStorage(), AUTH_SESSION_STORAGE_KEY (+9 more)
 
 ### Community 35 - "Frontend Authentication Tasks - Import Guide"
 Cohesion: 0.08
 Nodes (24): 1. Initialize Beads (if not already done), 2. Import the Frontend Tasks, 3. Verify Import, API Reference, Documentation, Frontend Authentication Tasks - Import Guide, Need Help?, Notes (+16 more)
 
 ### Community 36 - "package.json"
-Cohesion: 0.08
-Nodes (23): name, private, type, version, dagre, eslint, eslint-plugin-react-hooks, eslint-plugin-react-refresh (+15 more)
+Cohesion: 0.13
+Nodes (14): eslint@^8.55.0, @types/react-router-dom@^5.3.3, @typescript-eslint/eslint-plugin@^6.14.0, @typescript-eslint/parser@^6.14.0, msw, workerDirectory, name, private (+6 more)
 
 ### Community 37 - "RunDetail.tsx"
-Cohesion: 0.17
-Nodes (23): errorText(), isActive(), KrknAIPage(), mergeSummaryIntoRun(), phaseOf(), MetadataPanel(), MetadataPanelProps, ConfigState (+15 more)
+Cohesion: 0.21
+Nodes (19): errorText(), isActive(), KrknAIPage(), mergeSummaryIntoRun(), phaseOf(), ConfigState, errorStatus(), errorText() (+11 more)
 
 ### Community 38 - "websocketHandlers.ts"
-Cohesion: 0.10
-Nodes (19): krknAiWebsocketHandlers, server, server, createRunsMessage(), dashboardHandler, dashboardWs, getMockLogLines(), graphrunsHandler (+11 more)
+Cohesion: 0.09
+Nodes (21): enablePreviewMode(), worker, krknAiWebsocketHandlers, server, server, createRunsMessage(), dashboardHandler, dashboardWs (+13 more)
 
-### Community 39 - "websocketService"
-Cohesion: 0.14
-Nodes (6): websocketService, ClientMessage, ConnectionStateHandler, ManagedConnection, MessageHandler, WebSocketConnectionOptions
+### Community 39 - "WebSocketService"
+Cohesion: 0.13
+Nodes (6): WebSocketService, ClientMessage, ConnectionStateHandler, ManagedConnection, MessageHandler, WebSocketConnectionOptions
 
 ### Community 40 - "WorkspacesCard.tsx"
-Cohesion: 0.15
-Nodes (13): NodeMetadataStepProps, isDnsSubdomain(), sample, WorkspacesCard(), WorkspaceSelector(), WorkspaceSelectorProps, fetchMock, workspacesApi (+5 more)
+Cohesion: 0.10
+Nodes (23): RollbackWorkspaceWarning(), RollbackWorkspaceWarningProps, roleState, NodeMetadataStep(), NodeMetadataStepProps, renderStep(), Harness(), isDnsSubdomain() (+15 more)
 
-### Community 41 - "FilesTable.tsx"
-Cohesion: 0.16
-Nodes (15): @patternfly/react-table, CategoriesTable(), CategoriesTableProps, CategoryForm(), CategoryFormModal(), CategoryFormModalProps, CategoryManagementPage(), canModifyFile() (+7 more)
+### Community 41 - "containers"
+Cohesion: 0.05
+Nodes (46): apiVersion, image, imagePullPolicy, livenessProbe, name, ports, readinessProbe, resources (+38 more)
 
 ### Community 42 - "registriesApi.ts"
 Cohesion: 0.13
-Nodes (16): RegistryFormProps, RFC-1123, RegistrySelectorStepProps, registriesApi, RFC-1123, fetchJson(), mockFetchJson, AuthType (+8 more)
+Nodes (17): RegistryFormProps, RFC-1123, RegistrySelectorStepProps, RegistriesApi, registriesApi, RFC-1123, fetchJson(), mockFetchJson (+9 more)
 
-### Community 43 - "StudioContext.tsx"
+### Community 44 - "AuthContext.tsx"
 Cohesion: 0.12
-Nodes (18): Studio(), clearAutosave(), loadAutosave(), saveAutosave(), workflow, detectCircularDependencies(), normalizeCategoryNames(), SavedWorkflowMetadata (+10 more)
-
-### Community 44 - "Login.tsx"
-Cohesion: 0.17
-Nodes (12): react-router-dom, AppRouter(), useCooldown(), Login(), toRouterRelativeReturnUrl(), Register(), RegistrationCheck(), renderLogin() (+4 more)
+Nodes (19): AdminOnly(), AdminOnlyProps, ProtectedRoute(), ProtectedRouteProps, AuthAction, AuthContext, AuthProvider(), AuthProviderProps (+11 more)
 
 ### Community 45 - "ScenarioExplorer.tsx"
-Cohesion: 0.22
-Nodes (20): CalculationStatus(), CancelledFitnessValue(), columns, displayValue(), formatFitness(), isBaselineScenario(), isCalculationPending(), isGenerationFinalized() (+12 more)
+Cohesion: 0.19
+Nodes (22): MetadataPanel(), MetadataPanelProps, CalculationStatus(), CancelledFitnessValue(), columns, displayValue(), formatFitness(), isBaselineScenario() (+14 more)
 
-### Community 46 - "react"
-Cohesion: 0.22
-Nodes (12): react, ScenariosList(), SortOption, SignatureStatusIcon(), SignatureStatusIconProps, statusDetails, ScenariosListStep(), useSignatureVerification() (+4 more)
+### Community 46 - "cloudProviderUtils.ts"
+Cohesion: 0.13
+Nodes (20): CLOUD_DISABLED_FIELDS, CLOUD_ENV_VAR_PREFIXES, CLOUD_TYPE_DESCRIPTION_TAGS, CLOUD_TYPE_FIELD_MATCHERS, CloudCredentialAccessFilter, CloudCredentialProviderFilter, credentialAccessLabel(), descriptionMatchesCloudType() (+12 more)
 
 ### Community 47 - "components/JobsList.test.tsx"
 Cohesion: 0.11
-Nodes (15): defaultProps, noopSet, resetJobsMock(), setMockIsLoading(), setMockJobs(), setMockPagination(), setMockSnapshotVersion(), setMockStats() (+7 more)
+Nodes (16): defaultProps, makeScenarioJobItem(), makeSortableRunItems(), mockLoadReportStatus, mockRole, noopSet, resetJobsMock(), setMockIsLoading() (+8 more)
 
 ### Community 48 - "graphRunsApi.ts"
-Cohesion: 0.16
-Nodes (9): GraphRunsApiClient, fetch(), fetchJson(), mockFetch, mockFetchJson, GraphRunDetail, GraphRunListItem, GraphScenarioNode (+1 more)
+Cohesion: 0.15
+Nodes (10): GraphRunsApiClient, dfs(), fetch(), fetchJson(), mockFetch, mockFetchJson, GraphRunDetail, GraphRunListItem (+2 more)
 
 ### Community 49 - "CLAUDE.md - Project Instructions"
 Cohesion: 0.10
 Nodes (19): Architecture Principles, Before Committing, Before Writing Code, CLAUDE.md - Project Instructions, Code Organization & Reusability, Code Quality Standards, Communication, Critical Rules (+11 more)
 
 ### Community 50 - "RunList.tsx"
-Cohesion: 0.15
-Nodes (19): FitnessValue(), ResultsDownloadButton(), ResultsDownloadButtonProps, completeSummary, getClusterName(), KrknAIRunListEntry, phaseColor(), RunActionsMenu() (+11 more)
+Cohesion: 0.17
+Nodes (11): FitnessValue(), getClusterName(), phaseColor(), RunActionsMenu(), RunList(), dateTimeFormatter, formatDateTime(), preciseDateTimeFormatter (+3 more)
 
 ### Community 51 - "devDependencies"
 Cohesion: 0.11
-Nodes (19): devDependencies, eslint, eslint-plugin-react-hooks, eslint-plugin-react-refresh, jsdom, msw, @testing-library/jest-dom, @testing-library/react (+11 more)
+Nodes (19): devDependencies, eslint-plugin-react-hooks@^4.6.0, eslint-plugin-react-refresh@^0.4.5, jsdom@^28.1.0, msw@^2.14.6, @testing-library/react@^16.3.2, @testing-library/user-event@^14.6.1, @types/react@^18.2.43 (+11 more)
 
 ### Community 52 - "Deployment Scripts"
 Cohesion: 0.11
 Nodes (17): `build-and-push.sh`, Common Workflows, `deploy-k8s.sh`, Deployment Scripts, `dev-setup.sh`, 🔧 Development, 🐳 Docker, First Time Deployment (+9 more)
 
 ### Community 53 - "componentsApi.ts"
-Cohesion: 0.18
-Nodes (10): consoleComponentManifest, consoleComponentName, ComponentVersionsAccess(), ComponentVersionsCard(), ComponentVersionsModal(), ComponentVersionsModalProps, ComponentDescription, ComponentManifest (+2 more)
+Cohesion: 0.19
+Nodes (11): consoleComponentManifest, consoleComponentName, ComponentVersionsAccess(), ComponentVersionsCard(), ComponentVersionsModal(), ComponentVersionsModalProps, ComponentDescription, ComponentManifest (+3 more)
 
 ### Community 54 - "GraphRunDetail.test.tsx"
 Cohesion: 0.15
 Nodes (5): mockCreateGraphRun, mockDownloadJson, mockGetGraphRun, mockGetGraphRunConfig, mockGetScenarios
 
-### Community 55 - "Studio/index.ts"
-Cohesion: 0.15
-Nodes (14): NodeMetadataStep(), RegistrySelectorStep(), StudioNodeEditorModal, StudioNodeEditorModalComponent(), StudioNodeEditorModalProps, renderEditor(), scenarioConfigMockState, StudioRecoveryModal() (+6 more)
-
-### Community 56 - "BaseApiClient"
+### Community 55 - "Studio.tsx"
 Cohesion: 0.12
-Nodes (18): ErrorDisplay(), StatusBadge(), VisualizeInstallCard(), VisualizeInstallForm(), VisualizeInstallFormProps, mockDashboards, mockInstances, VisualizePage() (+10 more)
+Nodes (20): Studio(), handleDiscardAutosave(), handleResumeAutosave(), StudioContent(), clearAutosave(), loadAutosave(), saveAutosave(), workflow (+12 more)
+
+### Community 56 - "VisualizeInstallCard.tsx"
+Cohesion: 0.08
+Nodes (25): TargetFormProps, availabilityLabels, configuredTarget, mockStartDiscovery, mockUseClusterDiscovery, VisualizeInstallFormProps, mockDashboards, mockInstances (+17 more)
 
 ### Community 57 - "KrknAIApiClient"
-Cohesion: 0.14
+Cohesion: 0.13
 Nodes (3): createKrknAIHttpError(), KrknAIApiClient, KrknAIConfigValidationError
 
-### Community 58 - "workflowsApi.ts"
-Cohesion: 0.09
-Nodes (27): react-icons, SaveWorkflowModal(), SaveWorkflowModalProps, buildGraph(), mergeVisibleCategorySelection(), saveWorkflowModalStyles, savedWorkflow, baseSavedWorkflow (+19 more)
+### Community 58 - "workflowsApi.test.ts"
+Cohesion: 0.19
+Nodes (10): fetchJson(), mockFetchJson, WorkflowsApiClient, AvailableWorkflowsResponse, CreateWorkflowRequest, CreateWorkflowResponse, DeleteWorkflowResponse, UpdateWorkflowRequest (+2 more)
 
 ### Community 59 - "compilerOptions"
 Cohesion: 0.11
@@ -440,84 +475,80 @@ Cohesion: 0.11
 Nodes (17): Build & Deploy, Component Responsibilities, Data Flow, Development vs Production, Frontend, Initialization Flow, Krkn Operator Console - Architecture, Kubernetes Resources (+9 more)
 
 ### Community 61 - "dependencies"
-Cohesion: 0.11
-Nodes (18): dependencies, anser, dagre, jspdf, @patternfly/patternfly, @patternfly/react-charts, @patternfly/react-core, @patternfly/react-icons (+10 more)
+Cohesion: 0.10
+Nodes (21): dependencies, dagre@^0.8.5, jspdf@^4.2.1, @patternfly/patternfly@^5.2.0, @patternfly/react-charts@^7.4.9, @patternfly/react-core@^5.2.0, @patternfly/react-icons@^5.2.0, @patternfly/react-styles@^5.2.0 (+13 more)
 
 ### Community 62 - "Krkn Operator Console - Requirements"
-Cohesion: 0.11
-Nodes (17): API Compatibility, Architecture, DELETE methods, Description, Description, description, Krkn Operator Console - Requirements, Notes (+9 more)
+Cohesion: 0.14
+Nodes (14): API Compatibility, Architecture, Description, Description, description, Krkn Operator Console - Requirements, Notes, Overview (+6 more)
 
 ### Community 63 - "ScenarioConfigStep.tsx"
-Cohesion: 0.23
-Nodes (12): canReuseCacheEntry(), extractDefaultValues(), ScenarioConfigStep(), fetchScenarioDetail(), scenarioDetailCache, ScenarioDetailCacheEntry, scenarioDetailCacheKey(), renderStep() (+4 more)
+Cohesion: 0.17
+Nodes (15): DynamicFormBuilder(), ScrollableFieldGroup(), ScenarioParameterSections(), canReuseCacheEntry(), extractDefaultValues(), ScenarioConfigStep(), applyCloudCredential(), fetchScenarioDetail() (+7 more)
 
-### Community 64 - "AuthContext.tsx"
-Cohesion: 0.18
-Nodes (13): ProtectedRoute(), AuthAction, AuthContext, AuthProvider(), AuthProviderProps, authReducer(), initialState, LogoutConsumer() (+5 more)
+### Community 64 - "@patternfly/react-table"
+Cohesion: 0.16
+Nodes (13): @patternfly/react-table@^5.2.0, @patternfly/react-table, CategoriesTable(), CategoriesTableProps, CategoryForm(), handleSubmit(), validate(), CategoryFormModal() (+5 more)
 
-### Community 65 - "apiClient.ts"
-Cohesion: 0.20
-Nodes (5): ApiError, authenticatedFetch(), createApiError(), UnauthorizedHandler, TestApiClient
+### Community 65 - "BaseApiClient"
+Cohesion: 0.17
+Nodes (6): mockFetch, UnifiedJobsResponse, authenticatedFetch(), BaseApiClient, createApiError(), TestApiClient
 
-### Community 66 - "FileForm.tsx"
-Cohesion: 0.28
-Nodes (9): FileForm(), loadFile(), FileFormProps, FileFormModal(), FileFormModalProps, FileManagementPage(), FilesTableProps, useFileManagementPage() (+1 more)
+### Community 66 - "FilesTable.tsx"
+Cohesion: 0.15
+Nodes (12): canModifyFile(), FILE_PURPOSE_CONFIG, fileDisplayName(), FilesTable(), MultiFilter(), MultiFilterProps, SortColumn, SortDirection (+4 more)
 
 ### Community 67 - "KrknAIPage.test.tsx"
 Cohesion: 0.14
 Nodes (10): advance(), flushReact(), mockRunResources, mocks, openWizardToConfiguration(), openWizardToPreview(), openWizardToPreviousRuns(), originalHiddenDescriptor (+2 more)
 
 ### Community 68 - "useScenarioRunsPoller.ts"
-Cohesion: 0.17
-Nodes (6): mockConnectionState, mockDispatch, mockScenarioRuns, hasChanges(), TERMINAL_PHASES, ScenarioRunStatusResponse
+Cohesion: 0.10
+Nodes (19): mockBuildResourceUrl, mockConnect, mockDisconnect, mockGetState, mockOffMessage, mockOffStateChange, mockOnMessage, mockOnStateChange (+11 more)
 
-### Community 69 - "ResiliencyHistoryPage.tsx"
-Cohesion: 0.17
-Nodes (12): AppliedFilters, clusterIdentity(), ClusterOption, hasHistoryData(), ResiliencyHistoryPage(), emptyHistory, mocks, multiHistory (+4 more)
+### Community 69 - "with"
+Cohesion: 0.06
+Nodes (35): cancel-in-progress, group, concurrency, if, runs-on, steps, jobs, deploy (+27 more)
 
 ### Community 70 - "studioImport.ts"
-Cohesion: 0.25
-Nodes (14): assertValidNodeIds(), buildStudioExport(), computeDepths(), graphNodeToStudioConfig(), isGraphMapShape(), isStudioWorkflowShape(), parseImportedWorkflow(), reconstructWorkflowFromGraph() (+6 more)
+Cohesion: 0.12
+Nodes (27): StudioProviderProps, assembleExportFile(), assertValidNodeIds(), buildStudioExport(), computeDepths(), depthOf(), graphNodeToStudioConfig(), isGraphMapShape() (+19 more)
 
 ### Community 71 - "useKrknAIOrigins.ts"
-Cohesion: 0.44
-Nodes (8): ChildOrigins, errorMessage(), httpStatus(), isOptionalOriginLookupFailure(), labelValue(), useKrknAIOrigins(), loadOrigins(), isTerminalAIRunPhase()
+Cohesion: 0.20
+Nodes (10): mocks, RunFixture, ChildOrigins, errorMessage(), httpStatus(), isOptionalOriginLookupFailure(), labelValue(), useKrknAIOrigins() (+2 more)
 
 ### Community 72 - "krknAiArchive.ts"
 Cohesion: 0.24
 Nodes (12): buildKrknAiArchiveFiles(), crc32(), CRC_TABLE, createKrknAiZipArchive(), jsonFile(), KrknAiArchiveFile, safeFileSegment(), textFile() (+4 more)
 
 ### Community 73 - "UI Style Guide"
-Cohesion: 0.12
+Cohesion: 0.13
 Nodes (15): 1. Buttons & Icons, 2. Loaders & States, 3. Tables, Forms & Modals, 4. Accessibility & general, Button variants, Empty state, Error state, Forms (+7 more)
 
 ### Community 74 - "index.tsx"
-Cohesion: 0.23
+Cohesion: 0.20
 Nodes (11): Handlers, makeHandlers(), renderSidebar(), AppSidebar(), AppSidebarProps, SidebarPFNav(), SIDEBAR_EXPANDED_WIDTH, SIDEBAR_RAIL_WIDTH (+3 more)
 
-### Community 75 - "krknAiWebsocketHandlers.ts"
-Cohesion: 0.28
-Nodes (11): getPreviewAiRun(), listPreviewAiChildren(), childLogsHandler, childLogsWs, initialLines(), LogSocket, orchestratorLogsHandler, orchestratorLogsWs (+3 more)
+### Community 75 - "clusterParameterOptions.ts"
+Cohesion: 0.11
+Nodes (19): useClusterParameterOptions(), ClusterObjectMetadata, ClusterResourceName, clusterOptionQueryKey(), ClusterOptionSource, ClusterRef, ClusterResourceReader, discoverClusterOptions() (+11 more)
 
-### Community 76 - "JobsList.tsx"
-Cohesion: 0.18
-Nodes (14): GRAPH_RUN_TERMINAL_PHASES, rollbackProgress(), toUnifiedRunItem(), UnifiedRunItem, ClusterResiliencyScore, GraphRunSummary, ResiliencyScoreResponse, RollbackRunSummary (+6 more)
+### Community 76 - "resiliency.ts"
+Cohesion: 0.20
+Nodes (18): ClusterScoresSection(), ScenarioNode(), getLabelDisplay(), PerClusterBreakdown(), ResiliencyScoreTooltip(), ScoreHeader(), ClusterResiliencyScore, ResiliencyScoreResponse (+10 more)
 
 ### Community 77 - "ScenarioHealthCharts.tsx"
-Cohesion: 0.29
+Cohesion: 0.17
 Nodes (12): colors, formatNumber(), MeasuredSample, measurementDetails(), MeasurementField, measurementFields(), MeasurementTooltip(), OutcomeMeasurement() (+4 more)
 
-### Community 78 - "useReportActions.ts"
-Cohesion: 0.25
-Nodes (6): mockDownloadReportHTML, mockDownloadReportPDF, mockGetReportStatus, UseReportActionsOptions, UseReportActionsResult, ReportStatus
+### Community 78 - "with"
+Cohesion: 0.07
+Nodes (26): name, permissions, runs-on, steps, GH_TOKEN, jobs, build-and-push, name (+18 more)
 
-### Community 79 - "useNotifications"
-Cohesion: 0.17
-Nodes (17): RegistryForm(), LoadWorkflowSelect(), RunWorkflowModal(), renderModal(), signatureState, signedNode, unsignedNode, SaveWorkflowConfirmModal() (+9 more)
-
-### Community 80 - "TargetsList.tsx"
-Cohesion: 0.22
-Nodes (9): encodeBase64(), TargetForm(), TargetFormProps, TargetsList(), CreateTargetRequest, SecretType, TargetOperationResponse, UpdateTargetRequest (+1 more)
+### Community 79 - "react"
+Cohesion: 0.08
+Nodes (29): react, react-icons, Phase 4: Custom Hooks ✅, CategoryMultiSelect(), CategoryMultiSelectProps, categories, Harness(), SaveWorkflowModalProps (+21 more)
 
 ### Community 82 - "scripts"
 Cohesion: 0.17
@@ -527,41 +558,41 @@ Nodes (12): scripts, build, build:preview, dev, dev:preview, lint, preview, test
 Cohesion: 0.17
 Nodes (12): 🔐 Best Practices, Complete Test Flow, 🔒 Credentials Handling, Endpoints Overview, Example React Hook, Form Validation Example, Frontend Implementation Guide, KrknOperatorTarget CRUD API - Frontend Requirements (+4 more)
 
-### Community 84 - "BackupRestoreCard.tsx"
-Cohesion: 0.20
-Nodes (6): BackupRestoreCard(), formatBytes(), mockShowError, mockShowSuccess, backupRestoreApi, RestoreResponse
+### Community 84 - "backupRestoreApi.ts"
+Cohesion: 0.11
+Nodes (14): mockShowError, mockShowSuccess, mockShowWarning, BackupDownloadOptions, BackupDownloadResponse, BackupDownloadResult, BackupRestoreApi, backupRestoreApi (+6 more)
 
-### Community 85 - "CategoryResponse"
-Cohesion: 0.21
-Nodes (11): CategoryFormProps, CategoryMultiSelect(), CategoryMultiSelectProps, categories, Harness(), RunCategoryStripeProps, StudioContextType, CategoryLoadStatus (+3 more)
+### Community 85 - "resiliencyHistoryUtils.ts"
+Cohesion: 0.18
+Nodes (15): history, ReportInput, buildResiliencyHistoryCharts(), buildSeries(), ClusterSelectionInput, formatDate(), formatResiliencyHistoryTooltip(), ResiliencyHistoryChartMode (+7 more)
 
-### Community 86 - "CloudCredentialsCard.tsx"
-Cohesion: 0.15
-Nodes (15): CloudCredentialForm(), CloudCredentialsCard(), credentialAccessLabel(), credentialsCellStyle, credentialsHeaderCellStyle, credentialsTableStyle, mutedTextStyle, PROVIDER_ACCENT_COLORS (+7 more)
+### Community 86 - "ResiliencyHistoryChart.tsx"
+Cohesion: 0.11
+Nodes (19): ActiveTooltip, ChartDomain, CLUSTER_COLORS, formatDate(), formatDateTick(), formatDelta(), getFullDomain(), getScoreTicks() (+11 more)
 
-### Community 87 - "useWebSocket.ts"
-Cohesion: 0.13
-Nodes (14): mockConnect, mockDisconnect, mockGetState, mockOffMessage, mockOffRawMessage, mockOffStateChange, mockOnMessage, mockOnRawMessage (+6 more)
-
-### Community 89 - "terminalValidation.ts"
-Cohesion: 0.29
-Nodes (10): ALLOWED_COMMANDS, BLOCKED_COMMANDS, BLOCKED_FLAGS, findBlockedFlag(), getAllowedCommands(), hasStreamingFlags(), isWriteCommand(), parseCommand() (+2 more)
-
-### Community 90 - "IdentityManagement.tsx"
+### Community 87 - "useWebSocket.test.tsx"
 Cohesion: 0.17
-Nodes (13): emptyProvider, NoProviderState(), PendingIdentityAction, ProviderForm, mocks, IdentityBlock, IdentityProvider, IdentityProviderInput (+5 more)
+Nodes (11): mockConnect, mockDisconnect, mockGetState, mockOffMessage, mockOffRawMessage, mockOffStateChange, mockOnMessage, mockOnRawMessage (+3 more)
 
-### Community 91 - "StudioWorkflow"
-Cohesion: 0.20
-Nodes (9): StudioProviderProps, ParsedImport, StudioExportFile, StudioWorkflow, GraphRunReplayPayload, mockGetGraphRun, mockGetGraphRunConfig, mockGetScenarios (+1 more)
+### Community 89 - "ScenarioDetail.tsx"
+Cohesion: 0.23
+Nodes (11): renderField(), renderField(), ScenarioReference, isCloudEnvVar(), getFieldPreviewDisplayValue(), getInjectedFieldPlaceholder(), getManagedFileDisplayValue(), isServerInjectedField() (+3 more)
+
+### Community 90 - "Login.tsx"
+Cohesion: 0.17
+Nodes (9): useCooldown(), Login(), toRouterRelativeReturnUrl(), Register(), handleSubmit(), validateForm(), renderLogin(), renderLogin() (+1 more)
+
+### Community 91 - "steps"
+Cohesion: 0.08
+Nodes (25): runs-on, steps, concurrency, cancel-in-progress, group, VITE_BASE_URL, VITE_PREVIEW_MODE, jobs (+17 more)
 
 ### Community 92 - "UserManagement.test.tsx"
 Cohesion: 0.18
 Nodes (10): mockAuthState, mockCreateUser, mockDeleteUser, mockGetUser, mockIsAdmin, mockListGroups, mockListUsers, mockShowError (+2 more)
 
-### Community 93 - "useScenarioRunDetail.test.tsx"
-Cohesion: 0.17
-Nodes (11): mockBuildResourceUrl, mockConnect, mockDisconnect, mockGetState, mockOffMessage, mockOffStateChange, mockOnMessage, mockOnStateChange (+3 more)
+### Community 93 - "schemaParser.ts"
+Cohesion: 0.20
+Nodes (14): useProviderConfigPoller(), pollConfigStatus(), FieldType, CustomSchemaField, JsonSchema, JsonSchemaProperty, flattenJsonSchemaProperties(), generateLabel() (+6 more)
 
 ### Community 94 - "mockServiceWorker.js"
 Cohesion: 0.36
@@ -575,21 +606,21 @@ Nodes (9): Development, Environment Variables, Krkn-AI run integration, krkn-ope
 Cohesion: 0.20
 Nodes (10): 10. Future Enhancements (Out of Scope for MVP), 1. Application Initialization Workflow, 4. State Management, 5. Configuration, 8.1 Project Structure, 8.2 Development Commands, 8. Development Workflow, API Service Client (+2 more)
 
-### Community 97 - "@patternfly/react-core"
-Cohesion: 0.20
-Nodes (11): @patternfly/react-core, CreateGroupModal(), CreateGroupModalProps, LoadingScreenProps, TerminalContent(), TerminalContentProps, TerminalDrawer(), TerminalDrawerProps (+3 more)
+### Community 97 - "useClusterDiscovery.ts"
+Cohesion: 0.16
+Nodes (7): TerminalContent(), TerminalDrawer(), TerminalDrawerProps, renderDrawer(), transformDiscoveredClusters(), useClusterDiscovery(), CreateTargetResponse
 
 ### Community 98 - "4. Update Target"
 Cohesion: 0.22
 Nodes (9): 400 Bad Request, 404 Not Found, 4. Update Target, 500 Internal Server Error, Error Responses, Example Request, Path Parameters, Request Body (+1 more)
 
-### Community 99 - "ScenariosRequest"
-Cohesion: 0.20
-Nodes (9): ScenarioDetailProps, ScenariosListStepProps, UseScenariosFetchResult, mockFetch, ScenarioDetail, ScenarioGlobals, ScenariosRequest, ScenariosResponse (+1 more)
+### Community 99 - "ScenarioDetail.test.tsx"
+Cohesion: 0.08
+Nodes (18): mockCredentials, ScenarioDetailProps, Form(), roleState, EMPTY_TOUCHED, EMPTY_VALUES, Harness(), buildGraph() (+10 more)
 
-### Community 100 - "AppContext.test.tsx"
-Cohesion: 0.32
-Nodes (6): renderApp(), AppProvider(), renderWithProvider(), StateReader(), AppProviderWrapper(), GraphRunState
+### Community 100 - "services/index.ts"
+Cohesion: 0.25
+Nodes (4): mockConnectionState, mockDispatch, mockGraphRuns, sendWsMessage()
 
 ### Community 101 - "REQUIREMENTS.md"
 Cohesion: 0.25
@@ -603,17 +634,17 @@ Nodes (8): 1. Create Target, Example 1: Create with Kubeconfig, Example 2: Creat
 Cohesion: 0.25
 Nodes (8): 400 Bad Request, 404 Not Found, 500 Internal Server Error, 5. Delete Target, Error Responses, Example Request, Path Parameters, Success Response
 
-### Community 104 - "AppContext.tsx"
-Cohesion: 0.26
-Nodes (10): ProviderConfigTabProps, AppContext, AppContextType, AppProviderProps, appReducer(), initialState, AppAction, AppState (+2 more)
-
-### Community 105 - "__tests__/RunCategoryActions.test.tsx"
+### Community 104 - "krknAiWebsocketHandlers.ts"
 Cohesion: 0.25
-Nodes (7): categories, defaultProps, mockClosePreview, mockHandleDownload, mockHandlePreview, mockReportReturn, mockRetry
+Nodes (11): getPreviewAiRun(), listPreviewAiChildren(), childLogsHandler, childLogsWs, initialLines(), LogSocket, orchestratorLogsHandler, orchestratorLogsWs (+3 more)
 
-### Community 106 - "services/index.ts"
-Cohesion: 0.25
-Nodes (5): signatureVerificationApi, fetchJson(), mockFetchJson, SignatureVerificationSettingsRequest, SignatureVerificationSettingsResponse
+### Community 105 - "ScenarioRunDetailModal.tsx"
+Cohesion: 0.07
+Nodes (25): ReportDownloadButton(), ReportDownloadButtonProps, mockDownloadReportHTML, mockDownloadReportPDF, mockGetReportStatus, ScenarioRunDetailModalProps, categories, defaultProps (+17 more)
+
+### Community 106 - "RegistriesCard"
+Cohesion: 0.17
+Nodes (4): RegistriesCard(), RegistryForm(), handleSubmit(), validate()
 
 ### Community 107 - "compilerOptions"
 Cohesion: 0.25
@@ -635,16 +666,20 @@ Nodes (7): 400 Bad Request - Invalid SecretType, 400 Bad Request - Missing Crede
 Cohesion: 0.29
 Nodes (7): FAQ, Q: Can I have multiple targets pointing to the same cluster?, Q: Can I update just the cluster name without changing credentials?, Q: How do I encode a kubeconfig file to base64?, Q: How do I know if a target is ready to use?, Q: What happens to the Secret when I delete a target?, Q: What is the UUID used for?
 
-### Community 112 - "ScenarioDetail.tsx"
-Cohesion: 0.25
-Nodes (10): ClusterConflictWarning(), FileSelector(), readFileAsBase64(), ScenarioDetail(), ScenarioParameterSections(), useVisibleCategories(), ScenarioFileMount, ScenarioReference (+2 more)
+### Community 112 - "labels"
+Cohesion: 0.08
+Nodes (25): nginx.ingress.kubernetes.io/proxy-body-size, nginx.ingress.kubernetes.io/proxy-read-timeout, nginx.ingress.kubernetes.io/proxy-send-timeout, apiVersion, paths, kind, app, app.kubernetes.io/component (+17 more)
 
 ### Community 113 - "Agent Instructions"
 Cohesion: 0.33
 Nodes (5): Agent Instructions, graphify, Landing the Plane (Session Completion), Quick Reference, UI Conventions
 
+### Community 114 - "steps"
+Cohesion: 0.08
+Nodes (24): concurrency, cancel-in-progress, group, COLOR, jobs, test, name, on (+16 more)
+
 ### Community 115 - "FitnessChart.tsx"
-Cohesion: 0.53
+Cohesion: 0.36
 Nodes (5): FitnessChart(), FitnessChartProps, formatFitness(), getExpandedDomain(), KrknAIFitnessProgression
 
 ### Community 116 - "2. API Endpoints Integration"
@@ -656,20 +691,20 @@ Cohesion: 0.40
 Nodes (5): 6.1 Performance, 6.2 Accessibility, 6.3 Error Resilience, 6.4 Browser Support, 6. Non-Functional Requirements
 
 ### Community 118 - "description"
-Cohesion: 0.40
-Nodes (5): description, job deletion, job logs, job status, scenarios/run
+Cohesion: 0.50
+Nodes (4): description, job logs, job status, scenarios/run
 
-### Community 119 - "LoadWorkflowSelect.test.tsx"
-Cohesion: 0.40
-Nodes (4): defaultContext, mockLoadWorkflow, mockShowError, mockShowSuccess
+### Community 119 - "useNotifications"
+Cohesion: 0.10
+Nodes (20): RunWorkflowModal(), handleResiliencyConfigConfirm(), handleSubmit(), renderModal(), signatureState, signedNode, triggerNode, unsignedNode (+12 more)
 
-### Community 120 - "schemaParser.ts"
-Cohesion: 0.23
-Nodes (11): FieldType, CustomSchemaField, JsonSchema, JsonSchemaProperty, flattenJsonSchemaProperties(), generateLabel(), mapCustomSchemaType(), mapJsonSchemaType() (+3 more)
+### Community 120 - "steps"
+Cohesion: 0.09
+Nodes (22): name, runs-on, steps, timeout-minutes, concurrency, cancel-in-progress, group, jobs (+14 more)
 
 ### Community 121 - "allowScripts"
 Cohesion: 0.50
-Nodes (4): allowScripts, esbuild@0.21.5, esbuild@0.27.3, fsevents@2.3.3
+Nodes (4): allowScripts, esbuild@0.21.5, esbuild@0.28.2, fsevents@2.3.3
 
 ### Community 122 - "3. UI Components"
 Cohesion: 0.50
@@ -683,81 +718,229 @@ Nodes (4): 7.1 Docker Container, 7.2 Nginx Configuration, 7.3 Kubernetes Deploym
 Cohesion: 0.50
 Nodes (4): 9.1 Unit Tests, 9.2 Integration Tests, 9.3 E2E Tests (Optional), 9. Testing Requirements
 
-### Community 125 - "EditGroupModal.tsx"
-Cohesion: 0.29
-Nodes (8): ClusterOfflineIndicator(), ClusterOfflineIndicatorProps, formatCheckedAt(), Action, ClusterPermissionsTable(), ClusterPermissionsTableProps, EditGroupModalProps, ClusterPermissions
+### Community 125 - "components/index.ts"
+Cohesion: 0.16
+Nodes (9): ActiveRunsModal(), ActiveRunsModalProps, ActiveRunsSummary(), ActiveRunsSummaryProps, ClusterConflictWarning(), ClusterConflictWarningProps, LoadingScreen(), RegistrySelector() (+1 more)
 
 ### Community 128 - "krknAiHandlers.ts"
-Cohesion: 0.21
-Nodes (10): clustersField(), JsonRecord, krknAiHandlers, record(), registryContextField(), requestBody(), stringField(), getPreviewAiConfigFile() (+2 more)
+Cohesion: 0.24
+Nodes (9): clustersField(), JsonRecord, krknAiHandlers, record(), registryContextField(), requestBody(), stringField(), getPreviewAiConfigFile() (+1 more)
 
-### Community 129 - "Registry Management Endpoints"
-Cohesion: 0.22
-Nodes (8): Create Registry (Admin), Delete Registry (Admin), Get Available Registries (User), Get Registry (Admin), List Registries (Admin), Registry Management Endpoints, Update Registry (Admin), Keycloak OIDC console test
+### Community 130 - "labels"
+Cohesion: 0.09
+Nodes (22): haproxy.router.openshift.io/timeout, apiVersion, kind, app, app.kubernetes.io/component, app.kubernetes.io/name, app.kubernetes.io/part-of, metadata (+14 more)
 
-### Community 130 - "LogViewer.tsx"
-Cohesion: 0.27
-Nodes (6): anser, LogLine, LogTerminal, LogTerminalProps, LogViewerProps, RawMessageHandler
+### Community 132 - "CreateRun"
+Cohesion: 0.15
+Nodes (20): apiErrorMessage(), ConfigNumberField(), CreateRun(), abortActiveRequest(), handleClusterChange(), handleCreateConfig(), handleLoadConfiguration(), handlePreviousRunChange() (+12 more)
 
-### Community 140 - "useActiveRunsPoller.test.tsx"
+### Community 140 - "AppContext.tsx"
+Cohesion: 0.11
+Nodes (24): renderApp(), AppContextType, AppProvider(), AppProviderProps, appReducer(), initialState, useAppContext(), renderWithProvider() (+16 more)
+
+### Community 141 - "TriggerNodeEditorModal.tsx"
+Cohesion: 0.25
+Nodes (8): CONDITION_CONFIG_KEYS, CONDITION_TYPE_BY_FIELD, conditionsFromFlatValues(), isSetValue(), REQUIRED_CONDITION_FIELDS, SHARED_TRIGGER_FIELDS, TRIGGER_TYPE_FIELD_DEFINITION, TriggerConditionForm
+
+### Community 142 - "labels"
+Cohesion: 0.11
+Nodes (18): apiVersion, kind, app, app.kubernetes.io/component, app.kubernetes.io/name, app.kubernetes.io/part-of, metadata, labels (+10 more)
+
+### Community 143 - "steps"
+Cohesion: 0.11
+Nodes (17): concurrency, cancel-in-progress, group, jobs, lint-test-build, name, runs-on, steps (+9 more)
+
+### Community 144 - "HealthChecksEditor.tsx"
+Cohesion: 0.18
+Nodes (13): HealthCheckDraft, createHealthCheck(), HealthCheckField(), HealthCheckFieldDescriptor, healthCheckFieldId(), HealthCheckFieldKey, healthCheckFields, HealthChecksEditor() (+5 more)
+
+### Community 145 - "App.test.tsx"
 Cohesion: 0.20
-Nodes (9): mockBuildResourceUrl, mockConnect, mockDisconnect, mockGetState, mockOffMessage, mockOffStateChange, mockOnMessage, mockOnStateChange (+1 more)
+Nodes (8): appMocks, routerState, JobsListProps, studioLeaveGuard, JobConfigResponse, RerunIntent, ScenarioRunState, buildRerunIntent()
 
-### Community 141 - "ActiveRunsSummary.tsx"
-Cohesion: 0.47
-Nodes (5): ActiveRunsModal(), ActiveRunsModalProps, ActiveRunsSummary(), ActiveRunsSummaryProps, ActiveRunsResponse
+### Community 146 - "WizardStepper"
+Cohesion: 0.11
+Nodes (9): RegistrySelectorStep(), StudioNodeEditorModalComponent(), StudioNodeEditorModalProps, WizardStepConfig, WizardStepper(), handleContentKeyDown(), WizardStepperProps, StudioNodeFileMounts (+1 more)
 
-### Community 142 - "ResiliencyScoreTooltip.tsx"
-Cohesion: 0.57
-Nodes (7): getLabelDisplay(), PerClusterBreakdown(), ResiliencyScoreTooltip(), ScoreHeader(), formatScore(), getScoreColor(), isScoreCalculating()
+### Community 147 - "stale.yml"
+Cohesion: 0.12
+Nodes (15): concurrency, cancel-in-progress, group, jobs, stale, name, on, schedule (+7 more)
 
-### Community 143 - "config.ts"
+### Community 148 - "KrknAIRunSummary"
+Cohesion: 0.25
+Nodes (8): ResultsDownloadButton(), ResultsDownloadButtonProps, completeSummary, useKrknAIResultsDownload(), UseKrknAIResultsDownloadOptions, krknAiApi, KrknAIRunPhase, KrknAIRunSummary
+
+### Community 149 - "targetAvailability.ts"
+Cohesion: 0.11
+Nodes (24): executeCommand(), handleKeyDown(), findDiscoveredCluster(), formatClusterCheckedAt(), isClusterUnavailable(), normalizeClusterApiUrl(), Discovered, describeDiscoveredCluster() (+16 more)
+
+### Community 150 - "EditGroupModal"
+Cohesion: 0.42
+Nodes (8): EditGroupModal(), checkDuplicateClusters(), checkRunOrCancelWithoutView(), handleConfirmDuplicates(), handleConfirmRunWithoutView(), handleSubmit(), performSubmit(), validateForm()
+
+### Community 151 - "JobsList"
+Cohesion: 0.14
+Nodes (6): JobsList(), getRunCategories(), handleSort(), handleToggleRunCategory(), renderSortableHeader(), runCategoryKey()
+
+### Community 152 - "Studio/WorkflowDetailsPanel.test.tsx"
+Cohesion: 0.25
+Nodes (6): baseSavedWorkflow, baseWorkflow, mockSetIsEditingDetails, mockSetSavedWorkflow, mockShowError, mockShowSuccess
+
+### Community 153 - "TargetsList"
+Cohesion: 0.16
+Nodes (6): TargetForm(), getClusterNameError(), handleSubmit(), validate(), TargetsList(), renderWithTargets()
+
+### Community 154 - "needs-rebase.yml"
+Cohesion: 0.14
+Nodes (13): jobs, rebase, name, on, pull_request_target, push, permissions, contents (+5 more)
+
+### Community 155 - "EditorRemovals.test.tsx"
+Cohesion: 0.22
+Nodes (4): Editors(), FitnessFunctionEditor(), closeEditor(), saveItem()
+
+### Community 156 - "JobsList.tsx"
+Cohesion: 0.17
+Nodes (10): JobDiagnosticAlert(), JobDiagnosticAlertProps, GRAPH_RUN_TERMINAL_PHASES, rollbackProgress(), RunSortColumn, toUnifiedRunItem(), UnifiedRunItem, GraphRunSummary (+2 more)
+
+### Community 157 - "VisualizeInstallCard"
+Cohesion: 0.15
+Nodes (6): ErrorDisplay(), ErrorDisplayProps, StatusBadge(), VisualizeInstallCard(), VisualizeInstallForm(), AppError
+
+### Community 158 - "RunCategoryActions"
+Cohesion: 0.38
+Nodes (5): renderRunActions(), RunCategoryActions(), handleOpenChange(), handleScenarioReplay(), handleWorkflowReplay()
+
+### Community 159 - "ClusterComponentsEditor.tsx"
+Cohesion: 0.22
+Nodes (12): ClusterComponentsEditor(), setAllNamespacesEnabled(), toggleEnabled(), ClusterComponentsEditorProps, ComponentLocation, NamespaceComponent, withDisabledFlag(), withNamespaceDisabled() (+4 more)
+
+### Community 160 - "CreateRun.tsx"
+Cohesion: 0.18
+Nodes (10): ClusterOption, ConfigNumberFieldProps, ConfigurationSection, ConfigurationSectionId, configurationSections, CreateRunProps, SavedConfig, NamespaceSelector() (+2 more)
+
+### Community 161 - "UsersCard"
+Cohesion: 0.08
+Nodes (10): ChangePasswordForm(), handleSubmit(), validate(), GroupsCard(), UserManagement(), UsersCard(), handleConfirmDelete(), handleFormSubmit() (+2 more)
+
+### Community 162 - "slash-to-add-label.yml"
+Cohesion: 0.18
+Nodes (10): permissions, uses, types, jobs, add-label, name, on, issue_comment (+2 more)
+
+### Community 163 - "ResiliencyScoreModal.tsx"
+Cohesion: 0.39
+Nodes (6): ResiliencyScoreModal(), handleBaselineChange(), handleConfirm(), handleMountPathChange(), validateBaseline(), validateMountPath()
+
+### Community 164 - "ManagedFileSelect.tsx"
+Cohesion: 0.27
+Nodes (9): CategoryStripe(), CategoryStripeProps, CategoryTooltipContent(), getCategoryStripeGradient(), TooltipPosition, ManagedFileSelect(), ManagedFileSelectBase(), ManagedFileSelectWithFetchedCategories() (+1 more)
+
+### Community 165 - "ScenariosList.tsx"
+Cohesion: 0.07
+Nodes (23): ScenariosList(), handleConfigureScenario(), proceedToConfigureScenario(), SortOption, SignatureStatusIcon(), SignatureStatusIconProps, statusDetails, ScenariosListStep() (+15 more)
+
+### Community 166 - "ClusterPermissionsTable.tsx"
+Cohesion: 0.14
+Nodes (14): ClusterHealthIndicator(), ClusterHealthIndicatorProps, healthStatusDetails, ClusterOfflineIndicator(), ClusterOfflineIndicatorProps, formatCheckedAt(), Action, ClusterPermissionsTable() (+6 more)
+
+### Community 167 - "useCategoryManagementPage"
+Cohesion: 0.31
+Nodes (5): useCategoryManagementPage(), closeForm(), handleDeleteCategory(), handleFormSuccess(), openForm()
+
+### Community 168 - "CreateGroupModal"
+Cohesion: 0.50
+Nodes (8): CreateGroupModal(), checkDuplicateClusters(), checkRunOrCancelWithoutView(), handleConfirmDuplicates(), handleConfirmRunWithoutView(), handleSubmit(), performSubmit(), validate()
+
+### Community 169 - "KrknAIScenarioDetail"
+Cohesion: 0.25
+Nodes (11): RunDetailProps, KrknAIRunListEntry, RunListProps, ScenarioExplorerProps, KrknAiArchiveSnapshot, PreviewKrknAIRun, KrknAIRunResource, KrknAIScenarioDetail (+3 more)
+
+### Community 170 - "LogViewer"
+Cohesion: 0.39
+Nodes (6): LogViewer(), generateStyledHtml(), handleDownloadHtml(), handleDownloadJson(), handleDownloadText(), triggerDownload()
+
+### Community 171 - "FileForm"
+Cohesion: 0.26
+Nodes (10): FileForm(), handleSubmit(), loadFile(), validate(), DisplayedFileType, displayedFileType(), FileTypeLabelColor, isValidFileType() (+2 more)
+
+### Community 172 - "Settings"
+Cohesion: 0.18
+Nodes (5): ElasticsearchConfigsCard(), Settings(), SignatureVerificationSettings(), handleChange(), updateSetting()
+
+### Community 173 - "FitnessFunctionEditor.tsx"
 Cohesion: 0.43
-Nodes (4): config, useProviderConfigPoller(), pollConfigStatus(), parseSchema()
+Nodes (5): ConfigValidationErrors, EditableConfigDraft, FitnessItemDraft, FitnessFunctionEditorProps, HealthChecksEditorProps
 
-### Community 144 - "User Management Endpoints"
+### Community 174 - "Test connection"
 Cohesion: 0.29
-Nodes (6): Create User, Delete User, Get User, List Users, Update User, User Management Endpoints
+Nodes (6): DELETE methods, Install wscat, job deletion, Refactoring action items, /scenarios/run/{jobId}, Test connection
 
-### Community 145 - "ResiliencyScoreBox.tsx"
+### Community 175 - "ClusterOptionInput"
+Cohesion: 0.46
+Nodes (8): ClusterOptionInput(), chooseOption(), closeOptions(), handleInputChange(), handleInputKeyDown(), openOptions(), selectedListNames(), Field()
+
+### Community 176 - "react-router-dom"
+Cohesion: 0.36
+Nodes (5): react-router-dom, AppRouter(), RegistrationCheck(), renderRegistrationCheck(), authService
+
+### Community 177 - "vite"
+Cohesion: 0.40
+Nodes (4): vite@^5.0.8, @vitejs/plugin-react@^4.2.1, vite, @vitejs/plugin-react
+
+### Community 178 - "FileInfo"
+Cohesion: 0.33
+Nodes (7): FileFormProps, FileFormModal(), FileFormModalProps, FileManagementPage(), FilesTableProps, ManagedFileSelectProps, FileInfo
+
+### Community 179 - "StudioNodeEditorModal.test.tsx"
+Cohesion: 0.28
+Nodes (3): renderEditor(), scenarioConfigMockState, useScenariosFetch()
+
+### Community 180 - "useFileManagementPage"
+Cohesion: 0.36
+Nodes (5): useFileManagementPage(), closeFileForm(), handleDeleteFile(), handleFileFormSuccess(), openFileForm()
+
+### Community 181 - "LoadWorkflowSelect.tsx"
+Cohesion: 0.36
+Nodes (4): LoadWorkflowSelect(), WorkflowInfo, optionLabelCollator, sortByLabel()
+
+### Community 182 - "LogTerminal.tsx"
+Cohesion: 0.33
+Nodes (5): anser@^2.3.5, anser, LogLine, LogTerminal, LogTerminalProps
+
+### Community 183 - "ResiliencyScoreBox.tsx"
 Cohesion: 0.48
 Nodes (5): ResiliencyScoreBox(), ResiliencyScoreBoxProps, ResiliencyScoreNA(), ResiliencyScoreTooltipProps, GraphClusterScore
 
-### Community 146 - "useKrknAIOrigins.test.ts"
+### Community 184 - "TriggerNodeEditorModal"
 Cohesion: 0.29
-Nodes (3): mocks, run(), RunFixture
+Nodes (4): conditionFromConfig(), renderModal(), wrapper(), TriggerNodeEditorModal()
 
-### Community 147 - "fieldUtils.ts"
-Cohesion: 0.52
-Nodes (5): isCloudEnvVar(), getFieldPreviewDisplayValue(), isServerInjectedField(), MASKED_VALUE_DISPLAY, ServerInjectedFieldContext
+### Community 186 - "WorkflowDetailsPanel"
+Cohesion: 0.47
+Nodes (5): WorkflowDetailsPanel(), formatTimestamp(), renderEditable(), renderReadOnly(), validate()
 
-### Community 148 - "main.tsx"
-Cohesion: 0.40
-Nodes (3): react-dom, enablePreviewMode(), worker
-
-### Community 149 - "Best Practices"
-Cohesion: 0.40
-Nodes (5): Best Practices, Frontend Error Handling, Rate Limiting, Security, Token Management
+### Community 188 - "startScenarioReplay"
+Cohesion: 0.67
+Nodes (3): handleWorkflowCancel(), startScenarioReplay(), releaseReplayTarget()
 
 ## Knowledge Gaps
-- **17 isolated node(s):** `@patternfly/patternfly`, `@patternfly/react-styles`, `@types/dagre`, `victory`, `@types/react` (+12 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 959 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **14 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **2 isolated node(s):** `RFC-1123`, `RFC-1123`
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1478 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **17 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `vitest` connect `vitest` to `CreateRun.tsx`, `operatorApi.ts`, `ClusterMultiSelector.tsx`, `krknAiState.ts`, `Settings.tsx`, `groupsApi.ts`, `elasticsearchApi.ts`, `websocketService.ts`, `handlers.ts`, `cloudCredentialsApi.ts`, `ResiliencyHistoryChart.tsx`, `GraphRunDetail.tsx`, `UsersCard.tsx`, `RunCategoryActions.tsx`, `ScenarioRunDetailModal.tsx`, `DynamicFormBuilder.tsx`, `ElasticsearchDataView.tsx`, `ElasticsearchAlertsTab.tsx`, `App.tsx`, `cloudProviderUtils.ts`, `StudioCanvas.tsx`, `ResiliencyHistoryConfigurationTooltip.tsx`, `authService.ts`, `package.json`, `websocketHandlers.ts`, `WorkspacesCard.tsx`, `FilesTable.tsx`, `registriesApi.ts`, `StudioContext.tsx`, `Login.tsx`, `react`, `components/JobsList.test.tsx`, `graphRunsApi.ts`, `RunList.tsx`, `componentsApi.ts`, `GraphRunDetail.test.tsx`, `Studio/index.ts`, `BaseApiClient`, `workflowsApi.ts`, `AuthContext.tsx`, `apiClient.ts`, `KrknAIPage.test.tsx`, `useScenarioRunsPoller.ts`, `ResiliencyHistoryPage.tsx`, `studioImport.ts`, `krknAiArchive.ts`, `index.tsx`, `JobsList.tsx`, `useReportActions.ts`, `useNotifications`, `MockWebSocket`, `BackupRestoreCard.tsx`, `CategoryResponse`, `useWebSocket.ts`, `identityApi`, `terminalValidation.ts`, `IdentityManagement.tsx`, `StudioWorkflow`, `UserManagement.test.tsx`, `useScenarioRunDetail.test.tsx`, `@patternfly/react-core`, `ScenariosRequest`, `AppContext.test.tsx`, `AppContext.tsx`, `__tests__/RunCategoryActions.test.tsx`, `services/index.ts`, `FileForm.test.tsx`, `LoadWorkflowSelect.test.tsx`, `schemaParser.ts`, `EditGroupModal.tsx`, `setup.ts`, `useActiveRunsPoller.test.tsx`, `ActiveRunsSummary.tsx`, `config.ts`, `ResiliencyScoreBox.tsx`, `useKrknAIOrigins.test.ts`, `fieldUtils.ts`?**
-  _High betweenness centrality (0.119) - this node is a cross-community bridge._
-- **What connects `@patternfly/patternfly`, `@patternfly/react-styles`, `@types/dagre` to the rest of the system?**
-  _17 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `CreateRun.tsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.06467661691542288 - nodes in this community are weakly interconnected._
-- **Why does `identityApi` connect `identityApi` to `Registry Management Endpoints`, `Login.tsx`, `User Management Endpoints`, `Provider Configuration API Specification`, `BaseApiClient`, `IdentityManagement.tsx`?**
-  _High betweenness centrality (0.073) - this node is a cross-community bridge._
+- **Why does `vitest` connect `vitest` to `operatorApi.ts`, `ClusterMultiSelector.tsx`, `krknAiState.ts`, `@patternfly/react-core`, `elasticsearchApi.ts`, `websocketService.ts`, `handlers.ts`, `AppContext.tsx`, `ResiliencyHistoryPage.tsx`, `App.test.tsx`, `WizardStepper`, `App.tsx`, `KrknAIRunSummary`, `RollbackMenuAction.tsx`, `NodeDetailModal.tsx`, `CategoryResponse`, `ElasticsearchDataView.tsx`, `Studio/WorkflowDetailsPanel.test.tsx`, `VisualizeInstallCard`, `IdentityManagement.tsx`, `targetAvailability.ts`, `ElasticsearchAlertsTab.tsx`, `@patternfly/react-core`, `ResiliencyHistoryConfigurationTooltip.tsx`, `UsersCard`, `authService.ts`, `package.json`, `ScenariosList.tsx`, `ClusterPermissionsTable.tsx`, `websocketHandlers.ts`, `WorkspacesCard.tsx`, `registriesApi.ts`, `FileForm`, `AuthContext.tsx`, `cloudProviderUtils.ts`, `components/JobsList.test.tsx`, `react-router-dom`, `graphRunsApi.ts`, `devDependencies`, `StudioNodeEditorModal.test.tsx`, `componentsApi.ts`, `GraphRunDetail.test.tsx`, `ResiliencyScoreBox.tsx`, `Studio.tsx`, `FileForm.test.tsx`, `VisualizeInstallCard.tsx`, `workflowsApi.test.ts`, `LoadWorkflowSelect.tsx`, `triggerSecrets.test.ts`, `BaseApiClient`, `FilesTable.tsx`, `KrknAIPage.test.tsx`, `useScenarioRunsPoller.ts`, `studioImport.ts`, `useKrknAIOrigins.ts`, `krknAiArchive.ts`, `index.tsx`, `clusterParameterOptions.ts`, `resiliency.ts`, `ScenarioHealthCharts.tsx`, `react`, `backupRestoreApi.ts`, `resiliencyHistoryUtils.ts`, `GraphRunDetail.tsx`, `useWebSocket.test.tsx`, `ScenarioDetail.tsx`, `Login.tsx`, `UserManagement.test.tsx`, `schemaParser.ts`, `useClusterDiscovery.ts`, `ScenarioDetail.test.tsx`, `services/index.ts`, `ScenarioRunDetailModal.tsx`, `useNotifications`, `components/index.ts`, `@testing-library/jest-dom`?**
+  _High betweenness centrality (0.099) - this node is a cross-community bridge._
+- **What connects `RFC-1123`, `RFC-1123` to the rest of the system?**
+  _2 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **Should `configModel.ts` be split into smaller, more focused modules?**
+  _Cohesion score 0.14761904761904762 - nodes in this community are weakly interconnected._
+- **Why does `react` connect `react` to `operatorApi.ts`, `ClusterMultiSelector.tsx`, `BackupRestoreCard.tsx`, `@patternfly/react-core`, `vitest`, `websocketService.ts`, `AppContext.tsx`, `TriggerNodeEditorModal.tsx`, `CloudCredentialsCard.tsx`, `provider.ts`, `HealthChecksEditor.tsx`, `GraphRunDetail.tsx`, `App.tsx`, `ResiliencyHistoryPage.tsx`, `RollbackMenuAction.tsx`, `NodeDetailModal.tsx`, `WizardStepper`, `CategoryResponse`, `ElasticsearchDataView.tsx`, `IdentityManagement.tsx`, `KrknAIRunSummary`, `ElasticsearchAlertsTab.tsx`, `JobsList.tsx`, `CreateRun.tsx`, `ResiliencyHistoryConfigurationTooltip.tsx`, `@patternfly/react-core`, `UsersCard`, `package.json`, `ManagedFileSelect.tsx`, `RunDetail.tsx`, `ScenariosList.tsx`, `WorkspacesCard.tsx`, `registriesApi.ts`, `AuthContext.tsx`, `FitnessFunctionEditor.tsx`, `ScenarioExplorer.tsx`, `react-router-dom`, `RunList.tsx`, `StudioNodeEditorModal.test.tsx`, `componentsApi.ts`, `LogTerminal.tsx`, `ResiliencyScoreBox.tsx`, `LoadWorkflowSelect.tsx`, `Studio.tsx`, `VisualizeInstallCard.tsx`, `dependencies`, `ScenarioConfigStep.tsx`, `@patternfly/react-table`, `FilesTable.tsx`, `useScenarioRunsPoller.ts`, `useKrknAIOrigins.ts`, `index.tsx`, `clusterParameterOptions.ts`, `ScenarioHealthCharts.tsx`, `App.tsx`, `ResiliencyHistoryChart.tsx`, `ScenarioDetail.tsx`, `Login.tsx`, `useClusterDiscovery.ts`, `ScenarioDetail.test.tsx`, `ScenarioRunDetailModal.tsx`, `useNotifications`, `components/index.ts`?**
+  _High betweenness centrality (0.068) - this node is a cross-community bridge._
 - **Should `operatorApi.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.046093064091308165 - nodes in this community are weakly interconnected._
-- **Why does `react` connect `react` to `CreateRun.tsx`, `operatorApi.ts`, `ClusterMultiSelector.tsx`, `LogViewer.tsx`, `Settings.tsx`, `groupsApi.ts`, `elasticsearchApi.ts`, `websocketService.ts`, `useActiveRunsPoller.test.tsx`, `ActiveRunsSummary.tsx`, `config.ts`, `ResiliencyHistoryChart.tsx`, `GraphRunDetail.tsx`, `UsersCard.tsx`, `ResiliencyScoreBox.tsx`, `RunCategoryActions.tsx`, `ScenarioRunDetailModal.tsx`, `main.tsx`, `DynamicFormBuilder.tsx`, `ElasticsearchDataView.tsx`, `@patternfly/react-icons`, `ElasticsearchAlertsTab.tsx`, `App.tsx`, `StudioCanvas.tsx`, `ResiliencyHistoryConfigurationTooltip.tsx`, `package.json`, `RunDetail.tsx`, `WorkspacesCard.tsx`, `FilesTable.tsx`, `registriesApi.ts`, `StudioContext.tsx`, `Login.tsx`, `ScenarioExplorer.tsx`, `components/JobsList.test.tsx`, `RunList.tsx`, `componentsApi.ts`, `Studio/index.ts`, `BaseApiClient`, `workflowsApi.ts`, `ScenarioConfigStep.tsx`, `AuthContext.tsx`, `FileForm.tsx`, `useScenarioRunsPoller.ts`, `ResiliencyHistoryPage.tsx`, `useKrknAIOrigins.ts`, `index.tsx`, `JobsList.tsx`, `ScenarioHealthCharts.tsx`, `useReportActions.ts`, `useNotifications`, `TargetsList.tsx`, `BackupRestoreCard.tsx`, `CategoryResponse`, `CloudCredentialsCard.tsx`, `useWebSocket.ts`, `IdentityManagement.tsx`, `useScenarioRunDetail.test.tsx`, `@patternfly/react-core`, `ScenariosRequest`, `AppContext.tsx`, `ScenarioDetail.tsx`, `EditGroupModal.tsx`?**
-  _High betweenness centrality (0.054) - this node is a cross-community bridge._
+  _Cohesion score 0.03418803418803419 - nodes in this community are weakly interconnected._
+- **Why does `@patternfly/react-core` connect `@patternfly/react-core` to `operatorApi.ts`, `ClusterMultiSelector.tsx`, `BackupRestoreCard.tsx`, `websocketService.ts`, `TriggerNodeEditorModal.tsx`, `CloudCredentialsCard.tsx`, `provider.ts`, `HealthChecksEditor.tsx`, `GraphRunDetail.tsx`, `App.tsx`, `ResiliencyHistoryPage.tsx`, `KrknAIRunSummary`, `NodeDetailModal.tsx`, `RollbackMenuAction.tsx`, `CategoryResponse`, `ElasticsearchDataView.tsx`, `IdentityManagement.tsx`, `WizardStepper`, `ElasticsearchAlertsTab.tsx`, `JobsList.tsx`, `VisualizeInstallCard`, `ClusterComponentsEditor.tsx`, `CreateRun.tsx`, `ResiliencyHistoryConfigurationTooltip.tsx`, `@patternfly/react-core`, `package.json`, `RunDetail.tsx`, `ClusterPermissionsTable.tsx`, `ManagedFileSelect.tsx`, `WorkspacesCard.tsx`, `ScenariosList.tsx`, `registriesApi.ts`, `AuthContext.tsx`, `FitnessFunctionEditor.tsx`, `ScenarioExplorer.tsx`, `react-router-dom`, `FileInfo`, `RunList.tsx`, `componentsApi.ts`, `LoadWorkflowSelect.tsx`, `ResiliencyScoreBox.tsx`, `Studio.tsx`, `VisualizeInstallCard.tsx`, `dependencies`, `ScenarioConfigStep.tsx`, `@patternfly/react-table`, `FilesTable.tsx`, `index.tsx`, `resiliency.ts`, `ScenarioHealthCharts.tsx`, `react`, `App.tsx`, `ResiliencyHistoryChart.tsx`, `ScenarioDetail.tsx`, `Login.tsx`, `useClusterDiscovery.ts`, `ScenarioRunDetailModal.tsx`, `useNotifications`, `components/index.ts`?**
+  _High betweenness centrality (0.055) - this node is a cross-community bridge._
 - **Should `krknAiState.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.1166429587482219 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.09856035437430787 - nodes in this community are weakly interconnected._

@@ -23,11 +23,13 @@ export function useTargetPoller() {
     if (state.phase !== 'polling' || !state.uuid) {
       return;
     }
+    const controller = new AbortController();
+    const { signal } = controller;
     pollStartTimeRef.current = Date.now();
     let attempt = 0;
 
     async function pollTargetStatus() {
-      if (!state.uuid) return;
+      if (!state.uuid || signal.aborted) return;
 
       attempt++;
       dispatch({ type: 'POLL_ATTEMPT', payload: { attempt } });
@@ -48,7 +50,8 @@ export function useTargetPoller() {
       }
 
       try {
-        const status = await operatorApi.getTargetStatus(state.uuid);
+        const status = await operatorApi.getTargetStatus(state.uuid, { signal });
+        if (signal.aborted) return;
 
         if (status === 200) {
           // Success - stop polling
@@ -87,6 +90,7 @@ export function useTargetPoller() {
           });
         }
       } catch (error) {
+        if (signal.aborted) return;
         if (pollIntervalRef.current) {
           clearInterval(pollIntervalRef.current);
         }
@@ -106,6 +110,7 @@ export function useTargetPoller() {
 
     // Cleanup
     return () => {
+      controller.abort();
       if (pollIntervalRef.current) {
         clearInterval(pollIntervalRef.current);
       }
@@ -121,24 +126,29 @@ export function useTargetPoller() {
     let retryCount = 0;
     const maxRetries = 10;
     const retryDelay = 2000; // 2 seconds
+    const controller = new AbortController();
+    const { signal } = controller;
+    let retryTimer: number | undefined;
 
     async function fetchClusters() {
-      if (!state.uuid) return;
+      if (!state.uuid || signal.aborted) return;
 
       try {
-        const response = await operatorApi.getClusters(state.uuid);
+        const response = await operatorApi.getClusters(state.uuid, { signal });
+        if (signal.aborted) return;
         dispatch({
           type: 'CLUSTERS_SUCCESS',
           payload: { clusters: response.targetData }
         });
       } catch (error) {
+        if (signal.aborted) return;
         // Retry on 404 (clusters not ready yet)
         if (retryCount < maxRetries) {
           retryCount++;
           if (config.debugMode) {
             console.log(`Retrying clusters fetch (${retryCount}/${maxRetries})...`);
           }
-          setTimeout(fetchClusters, retryDelay);
+          retryTimer = window.setTimeout(fetchClusters, retryDelay);
         } else {
           const errorMessage = error instanceof Error ? error.message : 'Failed to fetch clusters';
           dispatch({
@@ -153,5 +163,9 @@ export function useTargetPoller() {
     }
 
     fetchClusters();
+    return () => {
+      controller.abort();
+      clearTimeout(retryTimer);
+    };
   }, [state.phase, state.uuid, state.clusters, dispatch]);
 }
