@@ -31,8 +31,8 @@ const appMocks = vi.hoisted(() => ({
 const routerState = vi.hoisted(() => ({ searchParams: new URLSearchParams() }));
 
 // Poller hooks perform network I/O on mount; stub them out.
-vi.mock('./hooks', () => ({
-  useTargetPoller: vi.fn(),
+vi.mock('./hooks', async () => ({
+  useTargetPoller: (await import('./hooks/useTargetPoller')).useTargetPoller,
   useNotifications: () => ({ showSuccess: vi.fn(), showError: vi.fn() }),
 }));
 vi.mock('./hooks/useScenarioRunsPoller', () => ({
@@ -59,16 +59,32 @@ vi.mock('react-router-dom', () => ({
 
 // handleCreateJob calls operatorApi.createTargetRequest via its proceed callback.
 vi.mock('./services/operatorApi', () => ({
-  operatorApi: { createTargetRequest: vi.fn(), getScenarioRunReplayConfig: vi.fn() },
+  operatorApi: {
+    createTargetRequest: vi.fn(),
+    deleteTargetRequest: vi.fn().mockResolvedValue(undefined),
+    getClusters: vi.fn(),
+    getScenarioRunReplayConfig: vi.fn(),
+    getTargetStatus: vi.fn().mockResolvedValue(202),
+  },
 }));
 vi.mock('./services/krknAiApi', () => ({ krknAiApi: appMocks.krknAI }));
 
 // Stub every child component App pulls from the barrel so the render switch is
 // observable without mounting real pages (which do their own network I/O).
 vi.mock('./components', () => ({
-  LoadingScreen: () => <div>LoadingScreen</div>,
+  LoadingScreen: ({ onCancel }: { onCancel?: () => void }) => (
+    <div>
+      LoadingScreen
+      {onCancel && <button onClick={onCancel}>Back to Job List</button>}
+    </div>
+  ),
   ErrorDisplay: () => <div>ErrorDisplay</div>,
-  ClusterMultiSelector: () => <div>ClusterMultiSelector</div>,
+  ClusterMultiSelector: ({ onProceed }: { onProceed: () => void }) => (
+    <div>
+      ClusterMultiSelector
+      <button onClick={onProceed}>Proceed with replay</button>
+    </div>
+  ),
   RegistrySelector: () => <div>RegistrySelector</div>,
   ScenariosList: () => <div>ScenariosList</div>,
   JobsList: ({ onRerunScenario }: { onRerunScenario: (run: ScenarioRunState) => void }) => (
@@ -97,7 +113,11 @@ vi.mock('./components/FileManagement', () => ({ FileManagementPage: () => <div>F
 vi.mock('./components/ResiliencyHistory', () => ({
   ResiliencyHistoryPage: () => <div data-testid="resiliency-history-page">ResiliencyHistoryPage</div>,
 }));
-vi.mock('./components/ScenarioDetail', () => ({ ScenarioDetail: () => <div>ScenarioDetail</div> }));
+vi.mock('./components/ScenarioDetail', () => ({
+  ScenarioDetail: ({ onCancelReplayLoading }: { onCancelReplayLoading: () => void }) => (
+    <button onClick={onCancelReplayLoading}>Back from scenario loading</button>
+  ),
+}));
 vi.mock('./components/UserForm', () => ({ UserForm: () => <div>UserForm</div> }));
 vi.mock('./components/ChangePasswordForm', () => ({ ChangePasswordForm: () => <div>ChangePasswordForm</div> }));
 
@@ -299,6 +319,84 @@ describe('App scenario re-run and Krkn AI navigation', () => {
     expect(screen.getByText('rerun-run-1')).toBeInTheDocument();
     expect(screen.queryByText('ErrorDisplay')).not.toBeInTheDocument();
     expect(operatorApi.createTargetRequest).not.toHaveBeenCalled();
+  });
+
+  it('returns to Jobs if the replay is cancelled before target creation completes', async () => {
+    const user = userEvent.setup();
+    vi.mocked(operatorApi.getScenarioRunReplayConfig).mockResolvedValue(config);
+    let completeTarget!: (value: { uuid: string }) => void;
+    vi.mocked(operatorApi.createTargetRequest).mockReturnValueOnce(
+      new Promise(resolve => { completeTarget = resolve; }),
+    );
+    renderApp();
+
+    await user.click(screen.getByRole('button', { name: 'rerun-run-1' }));
+    await user.click(await screen.findByRole('button', { name: 'Back to Job List' }));
+    expect(screen.getByRole('button', { name: 'rerun-run-1' })).toBeInTheDocument();
+    expect(operatorApi.deleteTargetRequest).not.toHaveBeenCalled();
+
+    await act(async () => { completeTarget({ uuid: 'cancelled-target' }); });
+    expect(operatorApi.deleteTargetRequest).toHaveBeenCalledExactlyOnceWith('cancelled-target');
+    expect(screen.getByRole('button', { name: 'rerun-run-1' })).toBeInTheDocument();
+    expect(screen.queryByText('LoadingScreen')).not.toBeInTheDocument();
+  });
+
+  it('ignores a polling response that arrives after cancelling replay', async () => {
+    const user = userEvent.setup();
+    vi.mocked(operatorApi.getScenarioRunReplayConfig).mockResolvedValue(config);
+    vi.mocked(operatorApi.createTargetRequest).mockResolvedValueOnce({ uuid: 'uuid-1' });
+    let reportStatus!: (status: number) => void;
+    vi.mocked(operatorApi.getTargetStatus).mockReturnValueOnce(
+      new Promise(resolve => { reportStatus = resolve; }),
+    );
+    renderApp();
+
+    await user.click(screen.getByRole('button', { name: 'rerun-run-1' }));
+    await waitFor(() => expect(operatorApi.getTargetStatus).toHaveBeenCalledOnce());
+    await user.click(screen.getByRole('button', { name: 'Back to Job List' }));
+    expect(vi.mocked(operatorApi.getTargetStatus).mock.calls[0][1]?.signal?.aborted).toBe(true);
+    expect(operatorApi.deleteTargetRequest).toHaveBeenCalledExactlyOnceWith('uuid-1');
+
+    await act(async () => { reportStatus(200); });
+    expect(screen.getByRole('button', { name: 'rerun-run-1' })).toBeInTheDocument();
+    expect(screen.queryByText('ClusterMultiSelector')).not.toBeInTheDocument();
+  });
+
+  it('ignores an older replay configuration that arrives after the newer replay is cancelled', async () => {
+    const user = userEvent.setup();
+    let completeOlderConfig!: (value: JobConfigResponse) => void;
+    vi.mocked(operatorApi.getScenarioRunReplayConfig)
+      .mockReturnValueOnce(new Promise(resolve => { completeOlderConfig = resolve; }))
+      .mockResolvedValueOnce(config);
+    vi.mocked(operatorApi.createTargetRequest).mockResolvedValueOnce({ uuid: 'newer-target' });
+    renderApp();
+
+    const replayButton = screen.getByRole('button', { name: 'rerun-run-1' });
+    await user.click(replayButton);
+    await user.click(replayButton);
+    await waitFor(() => expect(operatorApi.getTargetStatus).toHaveBeenCalledWith('newer-target', expect.anything()));
+    await user.click(screen.getByRole('button', { name: 'Back to Job List' }));
+    await act(async () => { completeOlderConfig(config); });
+
+    expect(operatorApi.createTargetRequest).toHaveBeenCalledOnce();
+    expect(operatorApi.deleteTargetRequest).toHaveBeenCalledExactlyOnceWith('newer-target');
+    expect(screen.getByRole('button', { name: 'rerun-run-1' })).toBeInTheDocument();
+  });
+
+  it('releases the target when returning from scenario-detail loading', async () => {
+    const user = userEvent.setup();
+    vi.mocked(operatorApi.getScenarioRunReplayConfig).mockResolvedValueOnce(config);
+    vi.mocked(operatorApi.createTargetRequest).mockResolvedValueOnce({ uuid: 'detail-target' });
+    vi.mocked(operatorApi.getTargetStatus).mockResolvedValueOnce(200);
+    vi.mocked(operatorApi.getClusters).mockResolvedValueOnce({ targetData: {}, status: 'completed' });
+    renderApp();
+
+    await user.click(screen.getByRole('button', { name: 'rerun-run-1' }));
+    await user.click(await screen.findByRole('button', { name: 'Proceed with replay' }));
+    await user.click(await screen.findByRole('button', { name: 'Back from scenario loading' }));
+
+    expect(operatorApi.deleteTargetRequest).toHaveBeenCalledExactlyOnceWith('detail-target');
+    expect(screen.getByRole('button', { name: 'rerun-run-1' })).toBeInTheDocument();
   });
 });
 

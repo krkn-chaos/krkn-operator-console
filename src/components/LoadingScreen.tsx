@@ -1,6 +1,8 @@
 import {
+  Button,
   EmptyState,
   EmptyStateBody,
+  EmptyStateFooter,
   EmptyStateIcon,
   Spinner,
   Title,
@@ -9,9 +11,10 @@ import {
 interface LoadingScreenProps {
   phase: 'initializing' | 'polling' | 'loading_scenarios' | 'loading_scenario_detail';
   pollAttempts?: number;
+  onCancel?: () => void;
 }
 
-export function LoadingScreen({ phase, pollAttempts = 0 }: LoadingScreenProps) {
+export function LoadingScreen({ phase, pollAttempts = 0, onCancel }: LoadingScreenProps) {
   const getMessage = () => {
     if (phase === 'initializing') {
       return 'Initializing target request...';
@@ -41,6 +44,11 @@ export function LoadingScreen({ phase, pollAttempts = 0 }: LoadingScreenProps) {
       <EmptyStateBody>
         {getMessage()}
       </EmptyStateBody>
+      {onCancel && (
+        <EmptyStateFooter>
+          <Button variant="secondary" onClick={onCancel}>Back to Job List</Button>
+        </EmptyStateFooter>
+      )}
     </EmptyState>
   );
 }
