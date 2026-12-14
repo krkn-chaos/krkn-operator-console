@@ -9,6 +9,7 @@ function workflowWithTriggerNode(values: Record<string, string> | undefined): St
         nodeId: 'wait-for-trigger',
         status: 'configured',
         nodeType: 'trigger',
+        position: { x: 100, y: 200 },
         ...(values !== undefined
           ? {
               config: {

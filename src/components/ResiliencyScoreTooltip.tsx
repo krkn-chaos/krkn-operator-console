@@ -189,12 +189,6 @@ export function ResiliencyScoreTooltip({
     );
   }
 
-  const calculatedScores = scores.filter(cs => cs.status !== 'error');
-  const hasErrors = calculatedScores.length !== scores.length;
-  if (calculatedScores.length === 0) {
-    return (
-      <Tooltip content={<div style={{ maxWidth: '260px' }}><PerClusterBreakdown scores={scores} effectiveBaseline={explicitBaseline ?? 0} useInfoColor strictPassFail={strictPassFail} /></div>}>
-        <Label className={labelClassName} isCompact={isCompact} color="grey">Unavailable</Label>
   // Nothing to score: the graph contained only trigger nodes, which never
   // produce resiliency reports.
   if (isScoreNotApplicable(scores)) {
@@ -212,6 +206,16 @@ export function ResiliencyScoreTooltip({
         <Label className={labelClassName} isCompact={isCompact} color="grey" icon={<QuestionCircleIcon />}>
           N/A
         </Label>
+      </Tooltip>
+    );
+  }
+
+  const calculatedScores = scores.filter(cs => cs.status !== 'error');
+  const hasErrors = calculatedScores.length !== scores.length;
+  if (calculatedScores.length === 0) {
+    return (
+      <Tooltip content={<div style={{ maxWidth: '260px' }}><PerClusterBreakdown scores={scores} effectiveBaseline={explicitBaseline ?? 0} useInfoColor strictPassFail={strictPassFail} /></div>}>
+        <Label className={labelClassName} isCompact={isCompact} color="grey">Unavailable</Label>
       </Tooltip>
     );
   }
