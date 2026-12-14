@@ -600,6 +600,22 @@ export const handlers = [
   http.get(`${BASE}/nodes`, () =>
     HttpResponse.json({ nodes: ['ip-10-0-1-100.ec2.internal', 'ip-10-0-1-101.ec2.internal'] }),
   ),
+  http.get(`${BASE}/cluster-resources`, ({ request }) => {
+    const query = new URL(request.url).searchParams;
+    const namespace = query.get('namespace');
+    const itemsByResource = {
+      namespaces: ['default', 'kube-system', 'shop', 'robot-shop'].map((name) => ({ metadata: { name } })),
+      nodes: ['ip-10-0-1-100.ec2.internal', 'ip-10-0-1-101.ec2.internal'].map((name) => ({ metadata: { name, labels: { 'node-role.kubernetes.io/worker': '' } } })),
+      pods: [{ metadata: { name: 'web-0', namespace: 'shop', labels: { app: 'web' } }, spec: { containers: [{ name: 'web' }] } }],
+      services: [{ metadata: { name: 'frontend', namespace: 'shop', labels: { app: 'frontend' } }, spec: { selector: { app: 'web' } } }],
+      pvcs: [{ metadata: { name: 'shop-data', namespace: 'shop' } }],
+      vmi: [{ metadata: { name: 'demo-vm', namespace: 'default', labels: { app: 'demo' } } }],
+      serviceaccounts: [{ metadata: { name: 'default', namespace: 'shop' } }],
+    };
+    const resource = query.get('resource') as keyof typeof itemsByResource;
+    const items = itemsByResource[resource] ?? [];
+    return HttpResponse.json({ items: namespace ? items.filter((item) => 'namespace' in item.metadata && item.metadata.namespace === namespace) : items });
+  }),
 
   // ─── SCENARIOS ───
   http.post(`${BASE}/scenarios`, () =>
@@ -612,9 +628,9 @@ export const handlers = [
       title: name,
       description: `Chaos scenario: ${name}`,
       fields: [
-        { name: 'namespace', short_description: 'Target namespace', description: 'Kubernetes namespace to target', variable: 'NAMESPACE', type: 'string', required: true, default: 'default' },
+        { name: 'namespace', short_description: 'Target namespace', description: 'Kubernetes namespace to target', variable: 'NAMESPACE', type: 'string', required: true, default: 'default', cluster_object: { source: 'namespace_name' } },
         { name: 'duration', short_description: 'Duration in seconds', description: 'How long the chaos should run', variable: 'DURATION', type: 'number', required: false, default: '60' },
-        { name: 'label_selector', short_description: 'Pod selector', description: 'Label selector for target pods', variable: 'LABEL_SELECTOR', type: 'string', required: false, default: '' },
+        { name: 'label_selector', short_description: 'Pod selector', description: 'Label selector for target pods', variable: 'LABEL_SELECTOR', type: 'string', required: false, default: '', cluster_object: { source: 'pod_label_selector', namespace_variable: 'NAMESPACE' } },
       ],
     });
   }),
