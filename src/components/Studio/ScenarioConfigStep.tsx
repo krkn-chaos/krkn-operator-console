@@ -19,7 +19,7 @@ import { operatorApi } from '../../services/operatorApi';
 import { elasticsearchApi } from '../../services/elasticsearchApi';
 import { cloudCredentialsApi } from '../../services/cloudCredentialsApi';
 import { hasCloudFields, getCloudDisabledFields, resolveCloudTypeForProvider, resolveEffectiveCloudType, filterScenarioFieldsByCloudType } from '../../utils/cloudProviderUtils';
-import type { ScenarioDetail, ScenarioFormValues, ScenariosRequest, ScenarioGlobals, TouchedFields, ElasticsearchConfig, CloudCredential } from '../../types/api';
+import type { ScenarioDetail, ScenarioFormValues, ScenariosRequest, ScenarioGlobals, TouchedFields, ElasticsearchConfig, CloudCredential, StudioNodeFileMounts } from '../../types/api';
 
 /**
  * Cache of fetched scenario details keyed by registry + scenario name.
@@ -85,6 +85,11 @@ interface ScenarioConfigStepProps {
   onFormChange: (values: ScenarioFormValues) => void;
   onGlobalFormChange: (values: ScenarioFormValues, touchedFields: TouchedFields) => void;
   onDefaultValuesLoad?: (defaults: ScenarioFormValues) => void;
+  /**
+   * Reports the fileId-to-mountPath mapping implied by the current managed-file
+   * selections, so the saved node can mount them when the graph is exported.
+   */
+  onFileMountsChange?: (fileMounts: StudioNodeFileMounts) => void;
   onLoadStatusChange?: (status: 'loading' | 'loaded' | 'error') => void;
   cloudCredentialRef?: string;
   onCloudCredentialRefChange?: (name: string) => void;
@@ -103,6 +108,7 @@ export function ScenarioConfigStep({
   onFormChange,
   onGlobalFormChange,
   onDefaultValuesLoad,
+  onFileMountsChange,
   onLoadStatusChange,
   cloudCredentialRef: cloudCredentialRefProp = '',
   onCloudCredentialRefChange,
@@ -129,8 +135,12 @@ export function ScenarioConfigStep({
     setAppliedCloudCredName(cloudCredentialRefProp);
   }, [cloudCredentialRefProp, scenarioName]);
 
+  // The form builders emit the COMPLETE next value set (a "Use default" on a
+  // managed-file field deletes its key), so replace instead of merging: a
+  // spread over the previous formValues would resurrect deleted keys and
+  // keep exporting a file mount the user just cleared.
   const handleFormChange = (values: ScenarioFormValues) => {
-    onFormChange({ ...formValues, ...values });
+    onFormChange(values);
   };
   useEffect(() => {
     let mounted = true;
@@ -282,7 +292,8 @@ export function ScenarioConfigStep({
     if (detailCloudTypeField) {
       const targetValue = resolveCloudTypeForProvider(cred.provider, detailCloudTypeField);
       if (targetValue) {
-        handleFormChange({ CLOUD_TYPE: targetValue });
+        // handleFormChange replaces the full value set, so build it explicitly.
+        handleFormChange({ ...formValues, CLOUD_TYPE: targetValue });
       }
       return;
     }
@@ -366,6 +377,37 @@ export function ScenarioConfigStep({
     [scenarioGlobals?.fields]
   );
 
+  // Managed-file selections implied by the current form values (variable →
+  // fileId + mountPath). Doubles as the report the saved node mounts on
+  // export (env[variable] = mountPath plus volumes[fileId] = mountPath
+  // instead of a bare fileId in env) and as the cross-field conflict map
+  // that blocks selecting one file for two different mount paths.
+  const fileSelections = useMemo<StudioNodeFileMounts>(() => {
+    const fileMounts: StudioNodeFileMounts = {};
+    const collect = (fields: ScenarioDetail['fields'], values: ScenarioFormValues) => {
+      for (const field of fields) {
+        if (field.type !== 'file' || !field.mount_path) continue;
+        const value = values[field.variable];
+        // A selection is a fileId; untouched fields hold the schema's
+        // in-container default path (merged from the loaded defaults).
+        if (typeof value === 'string' && value !== '' && value !== field.default) {
+          fileMounts[field.variable] = { fileId: value, mountPath: field.mount_path };
+        }
+      }
+    };
+    if (scenarioDetail) {
+      collect(scenarioDetail.fields, formValues);
+    }
+    collect(allGlobalFields, globalFormValues);
+    return fileMounts;
+  }, [scenarioDetail, allGlobalFields, formValues, globalFormValues]);
+
+  // Report the selections so the saved node mounts them on graph export.
+  useEffect(() => {
+    if (!onFileMountsChange) return;
+    onFileMountsChange(fileSelections);
+  }, [fileSelections, onFileMountsChange]);
+
   if (loading) {
     return (
       <div style={{ display: 'flex', justifyContent: 'center', padding: '2rem' }}>
@@ -405,6 +447,7 @@ export function ScenarioConfigStep({
             values={formValues}
             onChange={handleFormChange}
             disabledFields={cloudDisabledFields}
+            fileSelections={fileSelections}
           />
         </CardBody>
       </Card>
@@ -434,6 +477,7 @@ export function ScenarioConfigStep({
         onSelectCloudCredential={applyCloudCredential}
         appliedCloudCredName={appliedCloudCredName}
         activeCloudType={effectiveCloudType}
+        fileSelections={fileSelections}
       />
     </div>
   );

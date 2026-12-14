@@ -18,12 +18,12 @@ function renderStep() {
       <MemoryRouter>
         <NodeMetadataStep
           nodeId="pod-delete-1"
-          onNodeIdChange={() => {}}
+          onNodeIdChange={() => { }}
           rollbackEnabled={rollbackEnabled}
           onRollbackEnabledChange={setRollbackEnabled}
-          onWorkspaceChange={() => {}}
+          onWorkspaceChange={() => { }}
           resiliencyWeight={1}
-          onResiliencyWeightChange={() => {}}
+          onResiliencyWeightChange={() => { }}
         />
       </MemoryRouter>
     );

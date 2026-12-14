@@ -62,12 +62,26 @@ export function buildGraph(workflow: StudioWorkflow): { [nodeId: string]: GraphS
       const env: { [key: string]: string } = {};
       if (node.config.scenarioFormValues) {
         Object.entries(node.config.scenarioFormValues).forEach(([key, value]) => {
+          // "Use default" removes the key; never stringify undefined into env.
+          if (value === undefined || value === null) return;
           env[key] = String(value);
         });
       }
       if (node.config.globalFormValues) {
         Object.entries(node.config.globalFormValues).forEach(([key, value]) => {
+          if (value === undefined || value === null) return;
           env[key] = String(value);
+        });
+      }
+
+      // Managed-file selections must not reach the operator as bare fileIds:
+      // each one becomes env[variable] = mountPath (the path the scenario
+      // reads) plus a volumes[fileId] = mountPath entry (the mount itself).
+      const volumes: { [fileId: string]: string } = { ...node.config.volumes };
+      if (node.config.fileMounts) {
+        Object.entries(node.config.fileMounts).forEach(([variable, mount]) => {
+          env[variable] = mount.mountPath;
+          volumes[mount.fileId] = mount.mountPath;
         });
       }
 
@@ -88,7 +102,7 @@ export function buildGraph(workflow: StudioWorkflow): { [nodeId: string]: GraphS
             : {}),
         },
         env,
-        volumes: node.config.volumes,
+        volumes: Object.keys(volumes).length > 0 ? volumes : undefined,
         workspace: node.config.workspace,
         rollbackEnabled: node.config.rollbackEnabled,
         depends_on: incomingEdge?.source,
@@ -99,6 +113,70 @@ export function buildGraph(workflow: StudioWorkflow): { [nodeId: string]: GraphS
   });
 
   return graph;
+}
+
+/**
+ * Detect managed-file selections that would silently lose a mount. The
+ * graph's volumes map is keyed by fileId, so one file selected for two
+ * different mount paths can only keep one of them. The dropdowns block
+ * this at selection time, but imported or hand-edited workflows can still
+ * carry the conflict — refuse the export instead of silently dropping a
+ * mount. Hand-edited node.config.volumes entries are checked too, since
+ * buildGraph merges them with the fileMounts selections.
+ */
+export function findFileMountConflicts(workflow: StudioWorkflow): string[] {
+  const errors: string[] = [];
+  workflow.nodes.forEach((node) => {
+    if (node.status !== 'configured' || !node.config) return;
+    const pathsByFileId = new Map<string, Set<string>>();
+    const variablesByFileId = new Map<string, string[]>();
+    const record = (fileId: string, mountPath: string, variable: string) => {
+      const paths = pathsByFileId.get(fileId) ?? new Set<string>();
+      paths.add(mountPath);
+      pathsByFileId.set(fileId, paths);
+      const variables = variablesByFileId.get(fileId) ?? [];
+      variables.push(variable);
+      variablesByFileId.set(fileId, variables);
+    };
+    if (node.config.volumes) {
+      Object.entries(node.config.volumes).forEach(([fileId, mountPath]) => record(fileId, mountPath, 'volumes'));
+    }
+    if (node.config.fileMounts) {
+      Object.entries(node.config.fileMounts).forEach(([variable, mount]) =>
+        record(mount.fileId, mount.mountPath, variable));
+    }
+    for (const [fileId, paths] of pathsByFileId) {
+      if (paths.size > 1) {
+        const variables = variablesByFileId.get(fileId) ?? [];
+        errors.push(
+          `Node "${node.nodeId}" mounts file ${fileId} at two different paths ` +
+          `(${[...paths].join(', ')}) for fields ${variables.join(', ')}. ` +
+          'A managed file can only be mounted at one path per node — clear one selection or choose a different file.',
+        );
+      }
+    }
+  });
+  return errors;
+}
+
+/**
+ * Build the executable graph for persistence, refusing to produce one that
+ * would silently lose a file mount. Every path that stores or exports a
+ * graph — SaveWorkflowModal (create), WorkflowDetailsPanel (update),
+ * exportWorkflow, and saveWorkflowToCluster — must go through this, so a
+ * workflow with conflicting mounts (possible via import or hand-edited
+ * layouts) can never be stored with a graph that diverges from its
+ * studioLayout.
+ */
+export function buildValidatedGraph(
+  workflow: StudioWorkflow,
+  action: 'save' | 'export' = 'save',
+): { graph: { [nodeId: string]: GraphScenarioNode } } | { error: string } {
+  const mountConflicts = findFileMountConflicts(workflow);
+  if (mountConflicts.length > 0) {
+    return { error: `Cannot ${action}: ${mountConflicts.join(' ')}` };
+  }
+  return { graph: buildGraph(workflow) };
 }
 
 interface StudioContextType {
@@ -423,8 +501,15 @@ export function StudioProvider({ children, initialWorkflow, initialCategories = 
       };
     }
 
+    // Validate: no file may be mounted at two paths in one node — buildGraph
+    // could only keep one and the other would be silently lost.
+    const graphResult = buildValidatedGraph(workflow, 'export');
+    if ('error' in graphResult) {
+      return { error: graphResult.error };
+    }
+
     return {
-      graph: buildGraph(workflow),
+      graph: graphResult.graph,
       studioLayout: workflow,
       metadata: {
         exportedAt: new Date().toISOString(),
@@ -454,9 +539,13 @@ export function StudioProvider({ children, initialWorkflow, initialCategories = 
     const categories = categoryLoadStatusRef.current === 'ready'
       ? mergeVisibleCategorySelection(wf.categories, selectedCategoriesRef.current, visibleCategoriesRef.current)
       : wf.categories ?? selectedCategoriesRef.current;
+    const graphResult = buildValidatedGraph(snapshot);
+    if ('error' in graphResult) {
+      throw new Error(graphResult.error);
+    }
     await workflowsApi.updateWorkflow(wf.workflowId, {
       workflowName: wf.workflowName,
-      graph: buildGraph(snapshot),
+      graph: graphResult.graph,
       studioLayout: snapshot,
       description: wf.description,
       availableToAll: wf.availableToAll,

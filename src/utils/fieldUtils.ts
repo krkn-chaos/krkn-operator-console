@@ -65,6 +65,20 @@ export function getFieldPreviewDisplayValue(
   return String(value);
 }
 
+/**
+ * Resolves a managed-file selection (a fileId) to its human-readable file name
+ * for configuration previews. Falls back to the raw value when unavailable.
+ */
+export function getManagedFileDisplayValue(
+  value: unknown,
+  availableFiles: ReadonlyArray<{ fileId: string; fileName: string }>
+): unknown {
+  if (typeof value !== 'string' || value === '') {
+    return value;
+  }
+  return availableFiles.find((file) => file.fileId === value)?.fileName ?? value;
+}
+
 /** Placeholder for disabled inputs whose values are injected server-side. */
 export function getInjectedFieldPlaceholder(
   fieldVariable: string,
@@ -75,4 +89,28 @@ export function getInjectedFieldPlaceholder(
     return MASKED_VALUE_DISPLAY;
   }
   return undefined;
+}
+
+/** Managed-file selections across all fields of one form, keyed by variable. */
+export type FileSelectionsByVariable = { [variable: string]: { fileId: string; mountPath: string } };
+
+/**
+ * Mount paths taken by OTHER variables, for the given field's dropdown.
+ * Used to disable files another field already mounts at a different path:
+ * the graph mounts one file at exactly one path, so a second selection
+ * would silently overwrite the first.
+ */
+export function takenMountsForVariable(
+  fileSelections: FileSelectionsByVariable | undefined,
+  variable: string
+): { [fileId: string]: string } | undefined {
+  if (!fileSelections) return undefined;
+  const taken: { [fileId: string]: string } = {};
+  for (const [key, selection] of Object.entries(fileSelections)) {
+    if (key === variable) continue;
+    if (taken[selection.fileId] === undefined) {
+      taken[selection.fileId] = selection.mountPath;
+    }
+  }
+  return Object.keys(taken).length > 0 ? taken : undefined;
 }

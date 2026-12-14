@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { SaveWorkflowModal } from '../SaveWorkflowModal';
 import { workflowsApi } from '../../../services/workflowsApi';
 import { operatorApi } from '../../../services/operatorApi';
-import { useStudioContext, buildGraph } from '../StudioContext';
+import { useStudioContext, buildValidatedGraph } from '../StudioContext';
 import { useNotifications } from '../../../hooks';
 import { useRole } from '../../../hooks/useRole';
 import { isApiError } from '../../../utils/apiClient';
@@ -52,7 +52,9 @@ describe('SaveWorkflowModal', () => {
       userGroups: [],
     });
 
-    vi.mocked(buildGraph).mockReturnValue({});
+    // The modal builds its graph through the conflict-validating helper;
+    // default to a clean graph so each test starts saveable.
+    vi.mocked(buildValidatedGraph).mockReturnValue({ graph: {} });
     vi.mocked(operatorApi.getGroups).mockResolvedValue({ groups: [] });
 
     vi.mocked(isApiError).mockImplementation(
@@ -183,6 +185,30 @@ describe('SaveWorkflowModal', () => {
 
     expect(mockOnClose).not.toHaveBeenCalled();
     expect(mockOnSuccess).not.toHaveBeenCalled();
+  });
+
+  it('refuses to save a workflow with conflicting file mounts and explains why', async () => {
+    // Regression: a layout carrying one file mounted at two paths (possible
+    // via the lossless import path or hand-edited files) must never be
+    // stored — the graph's fileId-keyed volumes map would silently keep
+    // only one path, and the stored graph would diverge from the stored
+    // studioLayout. The modal surfaces the conflict and never calls
+    // createWorkflow.
+    vi.mocked(buildValidatedGraph).mockReturnValueOnce({
+      error: 'Cannot save: Node "conflict-node" mounts file shared-file at two different paths '
+        + '(/home/krkn/alerts.yaml, /home/krkn/metrics.yaml) for fields ALERTS_PATH, METRICS_PATH.',
+    });
+
+    const user = userEvent.setup();
+    render(<SaveWorkflowModal isOpen onClose={mockOnClose} onSuccess={mockOnSuccess} />);
+
+    await user.type(screen.getByPlaceholderText('e.g., network-chaos-suite'), 'my-workflow');
+    await user.click(screen.getByRole('button', { name: /save/i }));
+
+    expect(await screen.findByText(/shared-file at two different paths/)).toBeInTheDocument();
+    expect(workflowsApi.createWorkflow).not.toHaveBeenCalled();
+    expect(mockSetSavedWorkflow).not.toHaveBeenCalled();
+    expect(mockOnClose).not.toHaveBeenCalled();
   });
 
   it('renders the group-select toggle with full-width text and matching label ID', async () => {

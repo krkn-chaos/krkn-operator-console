@@ -2,13 +2,14 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { WorkflowDetailsPanel } from './WorkflowDetailsPanel';
-import { useStudioContext } from './StudioContext';
+import { useStudioContext, buildValidatedGraph } from './StudioContext';
 import { workflowsApi } from '../../services/workflowsApi';
 import { operatorApi } from '../../services/operatorApi';
 
 vi.mock('./StudioContext', () => ({
   useStudioContext: vi.fn(),
   buildGraph: vi.fn(() => ({})),
+  buildValidatedGraph: vi.fn(() => ({ graph: {} })),
   mergeVisibleCategorySelection: vi.fn((saved: string[] = [], selected: string[], visible: { name: string }[]) => [
     ...saved.filter((name) => !visible.some((category) => category.name === name)),
     ...selected.filter((name) => visible.some((category) => category.name === name)),
@@ -176,9 +177,31 @@ describe('WorkflowDetailsPanel', () => {
     expect(screen.getByRole('button', { name: /cancel/i })).toBeInTheDocument();
   });
 
+  it('refuses to update when the workflow has conflicting file mounts', async () => {
+    // Regression: a layout carrying one file mounted at two paths (possible
+    // via import or hand-edited files) must never be stored — the graph's
+    // fileId-keyed volumes map would silently keep only one path, and the
+    // stored graph would diverge from the stored studioLayout.
+    vi.mocked(useStudioContext).mockReturnValue(makeContext({ isEditingDetails: true }));
+    vi.mocked(buildValidatedGraph).mockReturnValueOnce({
+      error: 'Cannot save: Node "conflict-node" mounts file shared-file at two different paths '
+        + '(/home/krkn/alerts.yaml, /home/krkn/metrics.yaml) for fields ALERTS_PATH, METRICS_PATH.',
+    });
+
+    const user = userEvent.setup();
+    render(<WorkflowDetailsPanel />);
+
+    await user.click(screen.getByRole('button', { name: /save/i }));
+
+    await waitFor(() => {
+      expect(mockShowError).toHaveBeenCalledWith('Update blocked', expect.stringContaining('shared-file'));
+    });
+    expect(workflowsApi.updateWorkflow).not.toHaveBeenCalled();
+    expect(mockSetSavedWorkflow).not.toHaveBeenCalled();
+  });
+
   it('shows validation error for empty name', async () => {
     const user = userEvent.setup();
-
     vi.mocked(useStudioContext).mockReturnValue(
       makeContext({ isEditingDetails: true })
     );

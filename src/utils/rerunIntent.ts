@@ -28,5 +28,6 @@ export function buildRerunIntent(
       resiliencyScoreEnabled: true,
       ...(scoreBaseline !== undefined ? { resiliencyScoreBaseline: scoreBaseline } : {}),
     } : {}),
+    ...(config.fileReferences?.length ? { fileReferences: config.fileReferences } : {}),
   };
 }

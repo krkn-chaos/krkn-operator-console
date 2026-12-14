@@ -17,8 +17,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { ReactNode } from 'react';
-import { StudioProvider, useStudioContext, buildGraph } from './StudioContext';
-import type { StudioWorkflow, StudioNode, StudioEdge } from '../../types/api';
+import { StudioProvider, useStudioContext, buildGraph, buildValidatedGraph, findFileMountConflicts } from './StudioContext';
+import type { StudioWorkflow, StudioNode, StudioEdge, ScenarioFormValues } from '../../types/api';
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -1310,6 +1310,69 @@ describe('StudioContext', () => {
       expect(graph['env-node'].env).toEqual({ KEY: 'val', GLOBAL_KEY: 'global_val' });
     });
 
+    it('maps managed-file selections to env mount paths and volume entries', () => {
+      // A selected fileId must never reach the operator as a bare env value:
+      // the export writes the mount path to env and a volume entry to mount it.
+      const node = makeConfiguredNode('file-node');
+      node.config!.scenarioFormValues = {
+        ALERTS_PATH: 'alerts-file',
+        KEY: 'val',
+      };
+      node.config!.fileMounts = {
+        ALERTS_PATH: { fileId: 'alerts-file', mountPath: '/home/krkn/alerts.yaml' },
+      };
+      const wf: StudioWorkflow = {
+        nodes: [node],
+        edges: [],
+        nextNodeNumber: 2,
+      };
+
+      const graph = buildGraph(wf);
+      expect(graph['file-node'].env).toEqual({
+        ALERTS_PATH: '/home/krkn/alerts.yaml',
+        KEY: 'val',
+      });
+      expect(graph['file-node'].volumes).toEqual({
+        'alerts-file': '/home/krkn/alerts.yaml',
+      });
+    });
+
+    it('merges managed-file mounts with legacy volume entries', () => {
+      const node = makeConfiguredNode('mixed-volumes-node');
+      node.config!.volumes = { 'legacy-file': '/mnt/legacy' };
+      node.config!.fileMounts = {
+        METRICS_PATH: { fileId: 'metrics-file', mountPath: '/home/krkn/metrics.yaml' },
+      };
+      const wf: StudioWorkflow = {
+        nodes: [node],
+        edges: [],
+        nextNodeNumber: 2,
+      };
+
+      const graph = buildGraph(wf);
+      expect(graph['mixed-volumes-node'].volumes).toEqual({
+        'legacy-file': '/mnt/legacy',
+        'metrics-file': '/home/krkn/metrics.yaml',
+      });
+    });
+
+    it('omits undefined form values instead of stringifying them', () => {
+      // "Use default" removes the key; a stale undefined must not become
+      // the string "undefined" in the exported environment.
+      const node = makeConfiguredNode('undefined-node');
+      // Stale state can hold an explicit undefined; cast because the form
+      // values type models "use default" as an absent key.
+      node.config!.scenarioFormValues = { KEY: 'val', OPTIONAL: undefined } as unknown as ScenarioFormValues;
+      const wf: StudioWorkflow = {
+        nodes: [node],
+        edges: [],
+        nextNodeNumber: 2,
+      };
+
+      const graph = buildGraph(wf);
+      expect(graph['undefined-node'].env).toEqual({ KEY: 'val' });
+    });
+
     it('exports the workspace and rollback setting from a configured node', () => {
       const node = makeConfiguredNode('rollback-node');
       node.config!.workspace = { name: 'shared-data' };
@@ -1353,6 +1416,101 @@ describe('StudioContext', () => {
       expect(graph['cloud-node'].env).toEqual({ ACTION: 'node_stop_start_scenario' });
       expect(graph['cloud-node'].env?.AWS_ACCESS_KEY_ID).toBeUndefined();
       expect(graph['cloud-node'].env?.CLOUD_TYPE).toBeUndefined();
+    });
+  });
+
+  // =========================================================================
+  // 17. managed-file mount conflicts
+  //
+  // Regression: two fields selecting one file at distinct mount paths used to
+  // silently drop one mount, because the exported volumes map is keyed by
+  // fileId. The dropdowns now block the second selection; any workflow that
+  // still carries the conflict (imported or hand-edited) must fail the export
+  // with the reason instead of exporting a graph missing a mount.
+  // =========================================================================
+  describe('managed-file mount conflicts', () => {
+    const conflictingWorkflow = (): StudioWorkflow => {
+      const node = makeConfiguredNode('conflict-node');
+      node.config!.fileMounts = {
+        ALERTS_PATH: { fileId: 'shared-file', mountPath: '/home/krkn/alerts.yaml' },
+        METRICS_PATH: { fileId: 'shared-file', mountPath: '/home/krkn/metrics.yaml' },
+      };
+      return { nodes: [node], edges: [], nextNodeNumber: 2 };
+    };
+
+    it('detects one file selected for two different mount paths', () => {
+      expect(findFileMountConflicts(conflictingWorkflow())).toHaveLength(1);
+    });
+
+    it('allows one file shared by two fields at the same mount path', () => {
+      const node = makeConfiguredNode('shared-path-node');
+      node.config!.fileMounts = {
+        ALERTS_PATH: { fileId: 'shared-file', mountPath: '/home/krkn/alerts.yaml' },
+        ALERTS_COPY_PATH: { fileId: 'shared-file', mountPath: '/home/krkn/alerts.yaml' },
+      };
+      const wf: StudioWorkflow = { nodes: [node], edges: [], nextNodeNumber: 2 };
+
+      expect(findFileMountConflicts(wf)).toEqual([]);
+      const graph = buildGraph(wf);
+      expect(graph['shared-path-node'].volumes).toEqual({
+        'shared-file': '/home/krkn/alerts.yaml',
+      });
+    });
+
+    it('detects a legacy volumes entry conflicting with a file mount', () => {
+      const node = makeConfiguredNode('legacy-conflict-node');
+      node.config!.volumes = { 'shared-file': '/mnt/legacy' };
+      node.config!.fileMounts = {
+        ALERTS_PATH: { fileId: 'shared-file', mountPath: '/home/krkn/alerts.yaml' },
+      };
+      const wf: StudioWorkflow = { nodes: [node], edges: [], nextNodeNumber: 2 };
+
+      expect(findFileMountConflicts(wf)).toHaveLength(1);
+    });
+
+    it('refuses to export a workflow with conflicting file mounts', () => {
+      const { result } = renderHook(() => useStudioContext(), {
+        wrapper: wrapperWith(conflictingWorkflow()),
+      });
+
+      const exported = result.current.exportWorkflow();
+      expect('error' in exported ? exported.error : '').toMatch(/shared-file/);
+      expect('error' in exported ? exported.error : '').toMatch(/conflict-node/);
+    });
+
+    it('buildValidatedGraph builds the graph when there is no conflict', () => {
+      const node = makeConfiguredNode('ok-node');
+      node.config!.fileMounts = {
+        ALERTS_PATH: { fileId: 'alerts-file', mountPath: '/home/krkn/alerts.yaml' },
+      };
+
+      const result = buildValidatedGraph({ nodes: [node], edges: [], nextNodeNumber: 2 });
+      expect('error' in result).toBe(false);
+      if (!('error' in result)) {
+        expect(result.graph['ok-node'].volumes).toEqual({
+          'alerts-file': '/home/krkn/alerts.yaml',
+        });
+      }
+    });
+
+    it('buildValidatedGraph reports conflicts instead of building a lossy graph', () => {
+      const result = buildValidatedGraph(conflictingWorkflow());
+      expect('error' in result ? result.error : '').toMatch(/Cannot save/);
+      expect('error' in result ? result.error : '').toMatch(/shared-file/);
+    });
+
+    it('keeps exporting once the conflict is cleared', () => {
+      const wf = conflictingWorkflow();
+      delete wf.nodes[0].config!.fileMounts!.METRICS_PATH;
+
+      const { result } = renderHook(() => useStudioContext(), { wrapper: wrapperWith(wf) });
+      const exported = result.current.exportWorkflow();
+      expect('error' in exported).toBe(false);
+      if (!('error' in exported)) {
+        expect(exported.graph['conflict-node'].volumes).toEqual({
+          'shared-file': '/home/krkn/alerts.yaml',
+        });
+      }
     });
   });
 });

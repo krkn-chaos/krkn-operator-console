@@ -18,6 +18,10 @@ import { ExclamationCircleIcon } from '@patternfly/react-icons';
 import type { ScenarioField, ScenarioFormValues, TouchedFields, StringField, EnumField } from '../types/api';
 import { getInjectedFieldPlaceholder, isSecretField } from '../utils/fieldUtils';
 import { ClusterAwareField } from './ClusterAwareField';
+import { ManagedFileField } from './ManagedFileField';
+import type { SharedFileCatalog } from './ManagedFileField';
+import { takenMountsForVariable } from '../utils/fieldUtils';
+import type { FileSelectionsByVariable } from '../utils/fieldUtils';
 import type { ClusterFieldOptionState } from '../utils/clusterParameterOptions';
 
 interface DynamicFormBuilderWithTrackingProps {
@@ -28,6 +32,15 @@ interface DynamicFormBuilderWithTrackingProps {
   disabledFields?: string[];
   clusterOptions?: Record<string, ClusterFieldOptionState>;
   onClusterOptionsOpen?: (variable: string) => void;
+  /** Shared managed-file catalog so dropdowns and submission see one list. */
+  sharedFiles?: SharedFileCatalog;
+  /**
+   * Managed-file selections across all fields of the node (variable →
+   * fileId + mountPath), used to block selecting a file another field
+   * already mounts at a different path. Omit when duplicates are safe
+   * (e.g. the run view submits a fileReferences list).
+   */
+  fileSelections?: FileSelectionsByVariable;
 }
 
 export function DynamicFormBuilderWithTracking({
@@ -38,6 +51,8 @@ export function DynamicFormBuilderWithTracking({
   disabledFields: externalDisabledFields = [],
   clusterOptions,
   onClusterOptionsOpen,
+  sharedFiles,
+  fileSelections,
 }: DynamicFormBuilderWithTrackingProps) {
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
   const validationTimeouts = useRef<{ [key: string]: number }>({});
@@ -114,12 +129,19 @@ export function DynamicFormBuilderWithTracking({
     };
   }, []);
 
-  const handleChange = (variable: string, value: string | number | boolean | File) => {
+  const handleChange = (variable: string, value: string | number | boolean | File | undefined) => {
     if (disabledFields.has(variable)) {
       return;
     }
 
-    const newValues = { ...values, [variable]: value };
+    // "Use default" on a managed-file field emits undefined: drop the key so
+    // consumers fall back to the schema default instead of storing a value.
+    const newValues = { ...values };
+    if (value === undefined) {
+      delete newValues[variable];
+    } else {
+      newValues[variable] = value;
+    }
     const newTouchedFields = { ...touchedFields, [variable]: true };
 
     const changedField = fields.find(f => f.variable === variable);
@@ -398,7 +420,19 @@ export function DynamicFormBuilderWithTracking({
         );
 
       case 'file':
-      case 'file_base64':
+        return (
+          <ManagedFileField
+            key={field.variable}
+            field={field}
+            value={value}
+            onChange={handleChange}
+            isDisabled={isFieldDisabled}
+            sharedFiles={sharedFiles}
+            takenMounts={takenMountsForVariable(fileSelections, field.variable)}
+          />
+        );
+
+      case 'file_base64': {
         return (
           <FormGroup
             key={field.variable}
@@ -432,6 +466,7 @@ export function DynamicFormBuilderWithTracking({
             )}
           </FormGroup>
         );
+      }
 
       default:
         return null;
