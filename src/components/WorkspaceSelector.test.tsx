@@ -30,4 +30,24 @@ describe('WorkspaceSelector', () => {
     await user.selectOptions(screen.getByLabelText('Workspace'), 'current');
     expect(onChange).toHaveBeenCalledWith({ name: 'current' });
   });
+
+  it('silently refreshes its options when the tab regains focus', async () => {
+    const onChange = vi.fn();
+    render(<WorkspaceSelector id="workspace" onChange={onChange} />);
+    expect(await screen.findByRole('option', { name: 'current' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'published-later' })).not.toBeInTheDocument();
+
+    // The user publishes a workspace in another tab (the rollback warning
+    // links to Settings) and returns to this one.
+    vi.mocked(workspacesApi.listAvailable).mockResolvedValue([
+      { name: 'current', availableToAll: true, available: true },
+      { name: 'published-later', availableToAll: true, available: true },
+    ]);
+    window.dispatchEvent(new Event('focus'));
+
+    expect(await screen.findByRole('option', { name: 'published-later' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'current' })).toBeInTheDocument();
+    // The refresh is silent: no loading spinner replaces the dropdown.
+    expect(screen.queryByLabelText('Loading workspaces')).not.toBeInTheDocument();
+  });
 });

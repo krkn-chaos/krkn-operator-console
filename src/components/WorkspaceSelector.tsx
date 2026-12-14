@@ -15,19 +15,38 @@ export function WorkspaceSelector({ value, onChange, id }: WorkspaceSelectorProp
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const load = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       setWorkspaces(await workspacesApi.listAvailable());
+      if (!silent) {
+        setError(null);
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to load workspaces');
+      if (!silent) {
+        setError(err instanceof Error ? err.message : 'Unable to load workspaces');
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => { void load(); }, [load]);
+
+  // A workspace can be published in another tab (the rollback warning links to
+  // Settings), so silently refresh the catalog when the user returns to this
+  // tab. A silent failure keeps the current options; the mount-time load and
+  // the Retry control surface errors.
+  useEffect(() => {
+    const refresh = () => { void load(true); };
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, [load]);
   const selectedAvailable = !value || workspaces.some((item) => item.name === value.name);
 
   return (

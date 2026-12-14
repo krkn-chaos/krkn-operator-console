@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { ScenarioDetail } from './ScenarioDetail';
 import { AppContext } from '../context/AppContext';
 import { operatorApi } from '../services/operatorApi';
@@ -9,6 +10,9 @@ import { elasticsearchApi } from '../services/elasticsearchApi';
 import { cloudCredentialsApi } from '../services/cloudCredentialsApi';
 import { workspacesApi } from '../services/workspacesApi';
 import type { AppAction, AppState } from '../types/api';
+
+const roleState = vi.hoisted(() => ({ isAdmin: true }));
+vi.mock('../hooks/useRole', () => ({ useRole: () => ({ isAdmin: roleState.isAdmin }) }));
 import type {
   ScenarioDetail as ScenarioDetailType,
   ScenarioGlobals,
@@ -78,12 +82,18 @@ describe('ScenarioDetail', () => {
     ...mockScenarioDetail,
     name: 'vmi-outage',
     fields: [
-      { name: 'namespace', variable: 'NAMESPACE', cluster_object: { source: 'namespace_name' },
-        short_description: 'VMI namespace', description: 'VMI namespace', type: 'string', required: true, default: 'default' },
-      { name: 'guest-ping-namespace', variable: 'GUEST_PING_NAMESPACE', cluster_object: { source: 'namespace_name' },
-        short_description: 'Guest ping helper namespace', description: 'Helper namespace', type: 'string', required: false, default: '' },
-      { name: 'guest-ping-pod', variable: 'GUEST_PING_POD', cluster_object: { source: 'pod_name', namespace_variable: 'GUEST_PING_NAMESPACE' },
-        short_description: 'Guest ping helper pod', description: 'Helper pod', type: 'string', required: false, default: '' },
+      {
+        name: 'namespace', variable: 'NAMESPACE', cluster_object: { source: 'namespace_name' },
+        short_description: 'VMI namespace', description: 'VMI namespace', type: 'string', required: true, default: 'default'
+      },
+      {
+        name: 'guest-ping-namespace', variable: 'GUEST_PING_NAMESPACE', cluster_object: { source: 'namespace_name' },
+        short_description: 'Guest ping helper namespace', description: 'Helper namespace', type: 'string', required: false, default: ''
+      },
+      {
+        name: 'guest-ping-pod', variable: 'GUEST_PING_POD', cluster_object: { source: 'pod_name', namespace_variable: 'GUEST_PING_NAMESPACE' },
+        short_description: 'Guest ping helper pod', description: 'Helper pod', type: 'string', required: false, default: ''
+      },
     ],
   };
 
@@ -159,9 +169,11 @@ describe('ScenarioDetail', () => {
     const fullState = { ...baseState, ...state };
 
     return render(
-      <AppContext.Provider value={{ state: fullState, dispatch: mockDispatch }}>
-        <ScenarioDetail scenarioName={scenarioName} registryConfig={registryConfig} />
-      </AppContext.Provider>
+      <MemoryRouter>
+        <AppContext.Provider value={{ state: fullState, dispatch: mockDispatch }}>
+          <ScenarioDetail scenarioName={scenarioName} registryConfig={registryConfig} />
+        </AppContext.Provider>
+      </MemoryRouter>
     );
   };
 
@@ -175,6 +187,7 @@ describe('ScenarioDetail', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    roleState.isAdmin = true;
     vi.mocked(operatorApi.getClusters).mockResolvedValue({
       status: 'ready',
       targetData: {
@@ -201,11 +214,15 @@ describe('ScenarioDetail', () => {
       ...mockScenarioDetail,
       name: 'application-outages',
       fields: [
-        { name: 'namespace', variable: 'NAMESPACE', cluster_object: { source: 'namespace_name' },
-          short_description: 'Namespace', description: 'Target namespace', type: 'string', required: true },
-        { name: 'pod-selector', variable: 'POD_SELECTOR', cluster_object: { source: 'pod_label_selector', format: 'brace_map', namespace_variable: 'NAMESPACE' },
+        {
+          name: 'namespace', variable: 'NAMESPACE', cluster_object: { source: 'namespace_name' },
+          short_description: 'Namespace', description: 'Target namespace', type: 'string', required: true
+        },
+        {
+          name: 'pod-selector', variable: 'POD_SELECTOR', cluster_object: { source: 'pod_label_selector', format: 'brace_map', namespace_variable: 'NAMESPACE' },
           short_description: 'Pod selector', description: 'Pods to target', type: 'string', required: true,
-          validator: '\\{[a-zA-Z0-9-_]+\\: [a-zA-Z0-9-_]+\\}' },
+          validator: '\\{[a-zA-Z0-9-_]+\\: [a-zA-Z0-9-_]+\\}'
+        },
       ],
     };
     vi.mocked(operatorApi.getClusterResources).mockImplementation(async ({ resource }) => ({
@@ -385,11 +402,15 @@ describe('ScenarioDetail', () => {
     const user = userEvent.setup();
     vi.mocked(operatorApi.getClusterResources).mockResolvedValue({ items: [{ metadata: { name: 'pod-a', namespace: 'team-a' } }] });
     renderWithContext({
-      scenarioDetail: { ...mockScenarioDetail, fields: [
-        { ...mockScenarioDetail.fields[0], variable: 'TARGET_NAMESPACE', cluster_object: { source: 'namespace_name' } },
-        { name: 'target-pod', variable: 'TARGET_POD', short_description: 'Target pod',
-          description: '', type: 'string', required: true, cluster_object: { source: 'pod_name', namespace_variable: 'TARGET_NAMESPACE' } },
-      ] },
+      scenarioDetail: {
+        ...mockScenarioDetail, fields: [
+          { ...mockScenarioDetail.fields[0], variable: 'TARGET_NAMESPACE', cluster_object: { source: 'namespace_name' } },
+          {
+            name: 'target-pod', variable: 'TARGET_POD', short_description: 'Target pod',
+            description: '', type: 'string', required: true, cluster_object: { source: 'pod_name', namespace_variable: 'TARGET_NAMESPACE' }
+          },
+        ]
+      },
       scenarioFormValues: { TARGET_NAMESPACE: 'team-a', TARGET_POD: '' },
     });
 
@@ -451,9 +472,13 @@ describe('ScenarioDetail', () => {
     await user.click(toggle);
 
     rerender(
-      <AppContext.Provider value={{ state: { ...state, scenarioFormValues: {
-        NAMESPACE: 'vmi-ns', GUEST_PING_NAMESPACE: '', GUEST_PING_POD: '',
-      } }, dispatch: mockDispatch }}>
+      <AppContext.Provider value={{
+        state: {
+          ...state, scenarioFormValues: {
+            NAMESPACE: 'vmi-ns', GUEST_PING_NAMESPACE: '', GUEST_PING_POD: '',
+          }
+        }, dispatch: mockDispatch
+      }}>
         <ScenarioDetail scenarioName="vmi-outage" registryConfig={null} />
       </AppContext.Provider>,
     );
@@ -535,11 +560,13 @@ describe('ScenarioDetail', () => {
     const user = userEvent.setup();
     renderWithContext({
       startInPreview: true,
-      scenarioDetail: { ...mockScenarioDetail, fields: [
-        mockScenarioDetail.fields[0],
-        { name: 'pod-label', variable: 'POD_LABEL', cluster_object: { source: 'pod_label_selector', namespace_variable: 'NAMESPACE' }, short_description: 'Pod label', description: '', type: 'string', required: true },
-        { name: 'exclude-label', variable: 'EXCLUDE_LABEL', cluster_object: { source: 'pod_label_selector_exclude', namespace_variable: 'NAMESPACE' }, short_description: 'Exclude label', description: '', type: 'string', required: false },
-      ] },
+      scenarioDetail: {
+        ...mockScenarioDetail, fields: [
+          mockScenarioDetail.fields[0],
+          { name: 'pod-label', variable: 'POD_LABEL', cluster_object: { source: 'pod_label_selector', namespace_variable: 'NAMESPACE' }, short_description: 'Pod label', description: '', type: 'string', required: true },
+          { name: 'exclude-label', variable: 'EXCLUDE_LABEL', cluster_object: { source: 'pod_label_selector_exclude', namespace_variable: 'NAMESPACE' }, short_description: 'Exclude label', description: '', type: 'string', required: false },
+        ]
+      },
       scenarioFormValues: { NAMESPACE: 'default', POD_LABEL: 'app=demo', EXCLUDE_LABEL: 'app=demo' },
     });
 
@@ -555,11 +582,13 @@ describe('ScenarioDetail', () => {
         ? [{ metadata: { name: 'default' } }]
         : [{ metadata: { name: 'pod-1', namespace: 'default', labels: { app: 'demo', protected: 'true' } } }],
     }));
-    const detail: ScenarioDetailType = { ...mockScenarioDetail, fields: [
-      mockScenarioDetail.fields[0],
-      { name: 'pod-label', variable: 'POD_LABEL', cluster_object: { source: 'pod_label_selector', namespace_variable: 'NAMESPACE' }, short_description: 'Pod label', description: '', type: 'string', required: true },
-      { name: 'exclude-label', variable: 'EXCLUDE_LABEL', cluster_object: { source: 'pod_label_selector_exclude', namespace_variable: 'NAMESPACE' }, short_description: 'Exclude label', description: '', type: 'string', required: false },
-    ] };
+    const detail: ScenarioDetailType = {
+      ...mockScenarioDetail, fields: [
+        mockScenarioDetail.fields[0],
+        { name: 'pod-label', variable: 'POD_LABEL', cluster_object: { source: 'pod_label_selector', namespace_variable: 'NAMESPACE' }, short_description: 'Pod label', description: '', type: 'string', required: true },
+        { name: 'exclude-label', variable: 'EXCLUDE_LABEL', cluster_object: { source: 'pod_label_selector_exclude', namespace_variable: 'NAMESPACE' }, short_description: 'Exclude label', description: '', type: 'string', required: false },
+      ]
+    };
     function Form() {
       const [state, setState] = useState<AppState>({
         ...baseState,
@@ -599,11 +628,11 @@ describe('ScenarioDetail', () => {
       calls.push(request);
       const items = request.resource === 'namespaces'
         ? [
-            { metadata: { name: 'openshift-etcd' } },
-            { metadata: { name: 'openshift-monitoring' } },
-            { metadata: { name: 'default' } },
-            { metadata: { name: 'other-openshift-etcd' } },
-          ]
+          { metadata: { name: 'openshift-etcd' } },
+          { metadata: { name: 'openshift-monitoring' } },
+          { metadata: { name: 'default' } },
+          { metadata: { name: 'other-openshift-etcd' } },
+        ]
         : request.resource === 'pods' && request.allNamespaces
           ? [
             { metadata: { name: 'etcd-0', namespace: 'openshift-etcd', labels: { app: 'etcd' } } },
@@ -657,13 +686,17 @@ describe('ScenarioDetail', () => {
       items: [{ metadata: { name: resource === 'namespaces' ? 'default' : resource === 'nodes' ? 'worker-1' : 'api-0' } }],
     }));
     renderWithContext({
-      scenarioDetail: { ...mockScenarioDetail, fields: [
-        mockScenarioDetail.fields[0],
-        { name: 'pod-name', variable: 'POD_NAME', cluster_object: { source: 'pod_name', namespace_variable: 'NAMESPACE' }, short_description: 'Pod name', description: '', type: 'string', required: false },
-      ] },
-      scenarioGlobals: { ...mockScenarioGlobals, fields: [
-        { name: 'virt-node', variable: 'KUBE_VIRT_NODE_NAME', cluster_object: { source: 'node_name' }, short_description: 'Virtualization node', description: '', type: 'string', required: false },
-      ] },
+      scenarioDetail: {
+        ...mockScenarioDetail, fields: [
+          mockScenarioDetail.fields[0],
+          { name: 'pod-name', variable: 'POD_NAME', cluster_object: { source: 'pod_name', namespace_variable: 'NAMESPACE' }, short_description: 'Pod name', description: '', type: 'string', required: false },
+        ]
+      },
+      scenarioGlobals: {
+        ...mockScenarioGlobals, fields: [
+          { name: 'virt-node', variable: 'KUBE_VIRT_NODE_NAME', cluster_object: { source: 'node_name' }, short_description: 'Virtualization node', description: '', type: 'string', required: false },
+        ]
+      },
     });
 
     await user.click(screen.getByText('Optional Parameters'));
@@ -682,10 +715,12 @@ describe('ScenarioDetail', () => {
         : [{ metadata: { name: 'api-0' } }],
     }));
     renderWithContext({
-      scenarioDetail: { ...mockScenarioDetail, fields: [
-        mockScenarioDetail.fields[0],
-        { name: 'pod-name', variable: 'POD_NAME', cluster_object: { source: 'pod_name', namespace_variable: 'NAMESPACE' }, short_description: 'Pod name', description: '', type: 'string', required: true },
-      ] },
+      scenarioDetail: {
+        ...mockScenarioDetail, fields: [
+          mockScenarioDetail.fields[0],
+          { name: 'pod-name', variable: 'POD_NAME', cluster_object: { source: 'pod_name', namespace_variable: 'NAMESPACE' }, short_description: 'Pod name', description: '', type: 'string', required: true },
+        ]
+      },
       scenarioFormValues: { NAMESPACE: 'workloads', KUBE_VIRT_NAMESPACE: 'virtualization' },
       globalFormValues: { KUBE_VIRT_NAMESPACE: 'virtualization' },
     });
@@ -985,16 +1020,18 @@ describe('ScenarioDetail', () => {
   describe('Global Parameters Section', () => {
     it('shows required and optional global cards with their fields', async () => {
       const user = userEvent.setup();
-      renderWithContext({ scenarioGlobals: {
-        ...mockScenarioGlobals,
-        fields: [
-          { ...mockScenarioGlobals.fields[0], required: true },
-          {
-            name: 'optional-global', variable: 'OPTIONAL_GLOBAL', short_description: 'Optional global',
-            description: 'Optional global', type: 'string', required: false,
-          },
-        ],
-      } });
+      renderWithContext({
+        scenarioGlobals: {
+          ...mockScenarioGlobals,
+          fields: [
+            { ...mockScenarioGlobals.fields[0], required: true },
+            {
+              name: 'optional-global', variable: 'OPTIONAL_GLOBAL', short_description: 'Optional global',
+              description: 'Optional global', type: 'string', required: false,
+            },
+          ],
+        }
+      });
 
       await user.click(screen.getByRole('button', { name: /Global Parameters/i }));
       expect(screen.getByText('Required Global Parameters')).toBeInTheDocument();
@@ -1386,6 +1423,29 @@ describe('ScenarioDetail', () => {
           expect.objectContaining({ workspace: undefined, rollbackEnabled: false }),
         );
       });
+    });
+
+    it('links to the settings workspaces tab when rollback is enabled without a workspace', async () => {
+      const user = userEvent.setup();
+      renderWithContext({ scenarioFormValues: { NAMESPACE: 'default' } });
+
+      await user.click(screen.getByRole('checkbox', { name: 'Enable rollback' }));
+
+      const link = screen.getByRole('link', { name: /Settings/ });
+      expect(link).toHaveAttribute('href', '/app?page=settings&tab=workspaces');
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    });
+
+    it('shows no settings link for non-admins enabling rollback without a workspace', async () => {
+      roleState.isAdmin = false;
+      const user = userEvent.setup();
+      renderWithContext({ scenarioFormValues: { NAMESPACE: 'default' } });
+
+      await user.click(screen.getByRole('checkbox', { name: 'Enable rollback' }));
+
+      expect(screen.getByText(/Ask an administrator to create a workspace/)).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: /Settings/ })).not.toBeInTheDocument();
     });
 
     it('runs without rollback when workspace discovery fails before preview', async () => {

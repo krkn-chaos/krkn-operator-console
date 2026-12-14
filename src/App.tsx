@@ -1,7 +1,7 @@
 import { Page, PageSection, Masthead, MastheadMain, MastheadBrand, MastheadToggle, MastheadContent, Alert, AlertActionCloseButton, AlertGroup, Button, Modal, ModalVariant, Spinner } from '@patternfly/react-core';
 import { BarsIcon } from '@patternfly/react-icons';
 import { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAppContext } from './context/AppContext';
 import { useAuth } from './context/AuthContext';
 import { useTargetPoller } from './hooks';
@@ -35,6 +35,7 @@ function App() {
   const { state, dispatch } = useAppContext();
   const { state: authState, logout } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { showSuccess, showError } = useNotifications();
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
@@ -59,6 +60,16 @@ function App() {
     }
     localStorage.setItem('theme', isDarkTheme ? 'dark' : 'light');
   }, [isDarkTheme]);
+
+  // Honor entry deep links like /app?page=settings&tab=workspaces so other
+  // surfaces can link to a console page that opens in a new tab. Runs once on
+  // load: the query only describes the entry point, not live navigation.
+  useEffect(() => {
+    if (searchParams.get('page') === 'settings') {
+      dispatch({ type: 'NAVIGATE_TO_SETTINGS' });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Resolve operator enablement before exposing Krkn-AI navigation and job origins.
   useEffect(() => {
