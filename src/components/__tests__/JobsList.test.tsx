@@ -153,11 +153,8 @@ describe('JobsList', () => {
     setMockJobs([job]);
 
     render(<JobsList {...defaultProps()} />);
-    const scoreCell = screen.getByRole('list', { name: 'Scenario runs list' })
-      .querySelector('.jobs-list-summary-cell--score');
-    const label = scoreCell?.querySelector('.pf-v5-c-label');
+    const label = screen.getByText('100.0 - Incomplete').closest('.pf-v5-c-label');
     expect(label).toHaveClass('pf-m-red');
-    expect(label).toHaveTextContent('100.0');
     expect(label).not.toHaveTextContent('50.0');
 
     fireEvent.mouseEnter(label!);
