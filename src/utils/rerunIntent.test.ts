@@ -3,6 +3,12 @@ import { buildRerunIntent } from './rerunIntent';
 import type { JobConfigResponse, ScenarioRunState } from '../types/api';
 
 describe('buildRerunIntent', () => {
+  const baseConfig: JobConfigResponse = {
+    targetRequestId: 'target', targetClusters: { provider: ['cluster'] },
+    scenario: { name: 'pod-scenarios', private: false },
+    kubeconfigPath: '/home/krkn/.kube/config', environment: {},
+  };
+
   it('retains the pinned workspace and PVC identities for replay', () => {
     const workspace = { name: 'shared', workspaceUid: 'workspace-uid', claimUid: 'pvc-uid' };
     const config: JobConfigResponse = {
@@ -14,5 +20,36 @@ describe('buildRerunIntent', () => {
 
     expect(buildRerunIntent(config, run).workspace).toEqual(workspace);
     expect(buildRerunIntent(config, run).rollbackEnabled).toBe(true);
+  });
+
+  it.each([75, 0])('restores score settings from replay config with baseline %s', (baseline) => {
+    const config = {
+      ...baseConfig,
+      resiliencyScoreEnabled: true,
+      resiliencyScoreBaseline: baseline,
+    } satisfies JobConfigResponse;
+
+    expect(buildRerunIntent(config, { scenarioName: 'pod-scenarios' })).toMatchObject({
+      resiliencyScoreEnabled: true,
+      resiliencyScoreBaseline: baseline,
+    });
+  });
+
+  it('uses run score settings when replay config omits them', () => {
+    const run = { scenarioName: 'pod-scenarios', resiliencyScoreEnabled: true, resiliencyScoreBaseline: 0 };
+
+    expect(buildRerunIntent(baseConfig, run)).toMatchObject({
+      resiliencyScoreEnabled: true,
+      resiliencyScoreBaseline: 0,
+    });
+  });
+
+  it('uses explicit disabled scoring from config over stale run data', () => {
+    const config = { ...baseConfig, resiliencyScoreEnabled: false } satisfies JobConfigResponse;
+    const run = { scenarioName: 'pod-scenarios', resiliencyScoreEnabled: true, resiliencyScoreBaseline: 75 };
+
+    const intent = buildRerunIntent(config, run);
+    expect(intent).not.toHaveProperty('resiliencyScoreEnabled');
+    expect(intent).not.toHaveProperty('resiliencyScoreBaseline');
   });
 });

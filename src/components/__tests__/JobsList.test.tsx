@@ -122,6 +122,81 @@ describe('JobsList', () => {
     vi.mocked(operatorApi.updateCategoryAssociation).mockResolvedValue({} as never);
   });
 
+  it('shows red when any calculated cluster score misses scenario baseline', () => {
+    const job = makeScenarioJobItem('scored-run');
+    job.scenarioRun = {
+      ...job.scenarioRun!,
+      resiliencyScoreEnabled: true,
+      resiliencyScoreBaseline: 80,
+      resiliencyScores: [
+        { clusterName: 'passing', score: 100, status: 'calculated' },
+        { clusterName: 'failing', score: 70, status: 'calculated' },
+      ],
+    };
+    setMockJobs([job]);
+
+    render(<JobsList {...defaultProps()} />);
+    expect(screen.getByText('85.0 (avg)').closest('.pf-v5-c-label')).toHaveClass('pf-m-red');
+  });
+
+  it('shows mixed calculated and extraction-error clusters without a passing label', async () => {
+    const job = makeScenarioJobItem('mixed-score-run');
+    job.scenarioRun = {
+      ...job.scenarioRun!,
+      resiliencyScoreEnabled: true,
+      resiliencyScoreBaseline: 80,
+      resiliencyScores: [
+        { clusterName: 'passing', score: 100, status: 'calculated' },
+        { clusterName: 'unavailable', score: 0, status: 'error', message: 'failed to fetch pod logs' },
+      ],
+    };
+    setMockJobs([job]);
+
+    render(<JobsList {...defaultProps()} />);
+    const label = screen.getByText('100.0 - Incomplete').closest('.pf-v5-c-label');
+    expect(label).toHaveClass('pf-m-red');
+    expect(label).not.toHaveTextContent('50.0');
+
+    fireEvent.mouseEnter(label!);
+    expect(await screen.findByText('Unavailable')).toBeInTheDocument();
+    expect(screen.getByText('passing')).toBeInTheDocument();
+    expect(screen.getByText('unavailable')).toBeInTheDocument();
+    expect(screen.getByText('failed to fetch pod logs')).toBeInTheDocument();
+  });
+
+  it('shows green when scenario score meets zero baseline', () => {
+    const job = makeScenarioJobItem('zero-baseline-run');
+    job.scenarioRun = {
+      ...job.scenarioRun!,
+      resiliencyScoreEnabled: true,
+      resiliencyScoreBaseline: 0,
+      resiliencyScores: [{ clusterName: 'cluster-a', score: 0, status: 'calculated' }],
+    };
+    setMockJobs([job]);
+
+    render(<JobsList {...defaultProps()} />);
+    expect(screen.getByText('0.0').closest('.pf-v5-c-label')).toHaveClass('pf-m-green');
+  });
+
+  it('shows unavailable with cluster details when score extraction fails', async () => {
+    const job = makeScenarioJobItem('failed-score-run');
+    job.scenarioRun = {
+      ...job.scenarioRun!,
+      resiliencyScoreEnabled: true,
+      resiliencyScoreBaseline: 80,
+      resiliencyScores: [{ clusterName: 'cluster-a', score: 0, status: 'error', message: 'pod logs unavailable' }],
+    };
+    setMockJobs([job]);
+
+    render(<JobsList {...defaultProps()} />);
+    const label = screen.getByText('Unavailable');
+    expect(label).toBeInTheDocument();
+    expect(screen.queryByText('0.0')).not.toBeInTheDocument();
+    fireEvent.mouseEnter(label.closest('.pf-v5-c-label')!);
+    expect(await screen.findByText('cluster-a')).toBeInTheDocument();
+    expect(screen.getByText('pod logs unavailable')).toBeInTheDocument();
+  });
+
   describe('Empty State', () => {
     it('should show empty state when no runs', () => {
       const props = defaultProps();
@@ -222,6 +297,7 @@ describe('JobsList', () => {
           clusterJobs: [],
           ownerUserId: 'admin@test.com',
           resiliencyScoreEnabled: true,
+          resiliencyScores: [],
         },
       })]);
       render(<JobsList {...defaultProps()} />);

@@ -81,6 +81,7 @@ describe('useScenarioRunsPoller initial fetch', () => {
           runningJobs: 1,
           clusterJobs: [],
           creationTimestamp: '2025-07-01T12:00:00Z',
+          resiliencyScoreBaseline: 80.5,
         },
       ],
       pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
@@ -101,6 +102,7 @@ describe('useScenarioRunsPoller initial fetch', () => {
     expect(runs).toHaveLength(1);
     expect(runs[0].scenarioRunName).toBe('sr-init-001');
     expect(runs[0].createdAt).toBe('2025-07-01T12:00:00Z');
+    expect(runs[0].resiliencyScoreBaseline).toBe(80.5);
   });
 
   it('handles empty ScenarioRunListResponse gracefully', async () => {
@@ -269,13 +271,13 @@ describe('useScenarioRunsPoller handleMessage integration', () => {
       resource: 'run',
       id: 'new-run-001',
       event: 'created',
-      data: { scenarioRunName: 'new-run-001', phase: 'Pending', totalTargets: 1, successfulJobs: 0, failedJobs: 0, runningJobs: 0, clusterJobs: [] },
+      data: { scenarioRunName: 'new-run-001', phase: 'Pending', totalTargets: 1, successfulJobs: 0, failedJobs: 0, runningJobs: 0, clusterJobs: [], resiliencyScoreBaseline: 0 },
     });
 
     expect(mockDispatch).toHaveBeenCalledWith(
       expect.objectContaining({
         type: 'ADD_SCENARIO_RUN',
-        payload: expect.objectContaining({ run: expect.objectContaining({ scenarioRunName: 'new-run-001' }) }),
+        payload: expect.objectContaining({ run: expect.objectContaining({ scenarioRunName: 'new-run-001', resiliencyScoreBaseline: 0 }) }),
       }),
     );
   });
@@ -449,7 +451,7 @@ describe('useScenarioRunsPoller fetchRunDetails', () => {
     expect(operatorApi.getScenarioRunStatus).toHaveBeenCalledTimes(2);
   });
 
-  it('preserves terminal phase in dispatched update', async () => {
+  it('preserves terminal phase and baseline when details omit the baseline', async () => {
     const details: ScenarioRunStatusResponse = {
       scenarioRunName: 'run-001',
       phase: 'Running',
@@ -462,7 +464,7 @@ describe('useScenarioRunsPoller fetchRunDetails', () => {
     vi.mocked(operatorApi.getScenarioRunStatus).mockResolvedValue(details);
 
     const { result } = renderHook(() => useScenarioRunsPoller());
-    const base = makeRunState({ phase: 'Succeeded' });
+    const base = makeRunState({ phase: 'Succeeded', resiliencyScoreBaseline: 80 });
 
     await act(async () => {
       await result.current.fetchRunDetails('run-001', base);
@@ -471,6 +473,33 @@ describe('useScenarioRunsPoller fetchRunDetails', () => {
     const updateCall = mockDispatch.mock.calls.find(([a]) => a.type === 'UPDATE_SCENARIO_RUN');
     expect(updateCall).toBeDefined();
     expect(updateCall![0].payload.run.phase).toBe('Succeeded');
+    expect(updateCall![0].payload.run.resiliencyScoreBaseline).toBe(80);
     expect(updateCall![0].payload.run.clusterJobs).toEqual(details.clusterJobs);
+  });
+
+  it('uses a supplied baseline when refreshing terminal run details', async () => {
+    const details: ScenarioRunStatusResponse = {
+      scenarioRunName: 'run-001',
+      phase: 'Running',
+      totalTargets: 1,
+      successfulJobs: 1,
+      failedJobs: 0,
+      runningJobs: 0,
+      clusterJobs: [{ providerName: 'krkn', clusterName: 'c1', jobId: 'j1', podName: 'p1', phase: 'Succeeded', startTime: '' }],
+      resiliencyScoreBaseline: 65,
+    };
+    vi.mocked(operatorApi.getScenarioRunStatus).mockResolvedValue(details);
+
+    const { result } = renderHook(() => useScenarioRunsPoller());
+    const base = makeRunState({ phase: 'Succeeded', resiliencyScoreBaseline: 80 });
+
+    await act(async () => {
+      await result.current.fetchRunDetails('run-001', base);
+    });
+
+    const updateCall = mockDispatch.mock.calls.find(([a]) => a.type === 'UPDATE_SCENARIO_RUN');
+    expect(updateCall).toBeDefined();
+    expect(updateCall![0].payload.run.phase).toBe('Succeeded');
+    expect(updateCall![0].payload.run.resiliencyScoreBaseline).toBe(65);
   });
 });

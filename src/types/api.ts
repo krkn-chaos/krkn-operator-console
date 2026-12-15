@@ -157,6 +157,8 @@ export interface RerunIntent {
   cloudCredentialRef?: string;
   /** Visible category assignments restored from the run configuration. */
   categories?: string[];
+  resiliencyScoreEnabled?: boolean;
+  resiliencyScoreBaseline?: number;
 }
 
 export interface JobConfigResponse {
@@ -177,6 +179,10 @@ export interface JobConfigResponse {
   cloudCredentialRef?: string;
   /** Categories visible to the current user and restored for replay. */
   categories?: string[];
+  /** Whether scoring was enabled on the saved run. */
+  resiliencyScoreEnabled?: boolean;
+  /** Baseline configured on the saved run, including zero. */
+  resiliencyScoreBaseline?: number;
 }
 
 export type SignatureStatus = 'signed' | 'unsigned' | 'untrusted' | 'unknown';
@@ -359,8 +365,16 @@ export interface ScenarioRunRequest {
   maxRetries?: number;
   /** Enable resiliency score calculation for this run */
   resiliencyScoreEnabled?: boolean;
+  /** Baseline used to compare calculated resiliency scores */
+  resiliencyScoreBaseline?: number;
   /** Visible category names to assign to the newly created run. */
   categories?: string[];
+}
+
+/** GET /api/v1/health; older operator APIs omit the capability flag. */
+export interface HealthResponse {
+  status: string;
+  scenarioRunBaselineSupported?: boolean;
 }
 
 export interface TargetJobResult {
@@ -456,6 +470,7 @@ export interface ScenarioRunStatusResponse {
   graphNodeId?: string; // Node ID within the graph (if this ScenarioRun is part of a graph)
   customRunName?: string;
   resiliencyScoreEnabled?: boolean;
+  resiliencyScoreBaseline?: number;
   resiliencyScores?: ClusterResiliencyScore[];
   reportStatus?: ReportStatus;
 }
@@ -491,6 +506,7 @@ export interface ScenarioRunState {
   graphNodeId?: string; // Node ID within the graph (if this ScenarioRun is part of a graph)
   customRunName?: string; // User-provided label for the run
   resiliencyScoreEnabled?: boolean;
+  resiliencyScoreBaseline?: number;
   resiliencyScores?: ClusterResiliencyScore[];
 }
 
@@ -636,6 +652,8 @@ export interface AppState {
   rerunCloudCredentialRef: string | null;
   rerunWorkspace: WorkspaceSelection | null;
   rerunRollbackEnabled: boolean;
+  rerunResiliencyScoreEnabled?: boolean;
+  rerunResiliencyScoreBaseline?: number;
 
   // Error handling
   error: AppError | null;
@@ -1024,6 +1042,8 @@ export interface ClusterResiliencyScore {
   clusterName: string;
   /** Resiliency score value (0-100) */
   score: number;
+  status?: 'calculated' | 'error';
+  message?: string;
 }
 
 /**
@@ -1032,12 +1052,12 @@ export interface ClusterResiliencyScore {
 export interface GraphClusterScore {
   /** Name of the cluster */
   clusterName: string;
-  /** Final calculated score for this cluster (0-100) */
+  /** Score for this cluster (0-100); ignored when status is error */
   calculated: number;
   /** User-defined baseline */
   baseline?: number;
-  /** Pass/fail/no-baseline status for this cluster */
-  status: 'pass' | 'fail' | 'no-baseline';
+  /** Comparison result, or an unavailable score when extraction failed */
+  status: 'pass' | 'fail' | 'no-baseline' | 'error';
   /** Human-readable result message */
   message?: string;
   /** Per-node score contributions within this cluster (nodeId -> score) */

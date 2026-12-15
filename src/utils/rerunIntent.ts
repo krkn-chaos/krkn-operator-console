@@ -3,11 +3,13 @@ import type { JobConfigResponse, RerunIntent, ScenarioRunState } from '../types/
 /** Build the state handoff used when a scenario run is replayed from its saved configuration. */
 export function buildRerunIntent(
   config: JobConfigResponse,
-  run: Pick<ScenarioRunState, 'scenarioName' | 'registryName'>,
+  run: Pick<ScenarioRunState, 'scenarioName' | 'registryName' | 'resiliencyScoreEnabled' | 'resiliencyScoreBaseline'>,
 ): RerunIntent {
   const clusters = Object.entries(config.targetClusters).flatMap(
     ([operatorName, clusterNames]) => clusterNames.map(clusterName => ({ operatorName, clusterName })),
   );
+  const scoreEnabled = config.resiliencyScoreEnabled ?? run.resiliencyScoreEnabled;
+  const scoreBaseline = config.resiliencyScoreBaseline ?? run.resiliencyScoreBaseline;
 
   return {
     scenario: config.scenario ?? {
@@ -22,5 +24,9 @@ export function buildRerunIntent(
     categories: config.categories,
     workspace: config.workspace,
     rollbackEnabled: config.rollbackEnabled,
+    ...(scoreEnabled ? {
+      resiliencyScoreEnabled: true,
+      ...(scoreBaseline !== undefined ? { resiliencyScoreBaseline: scoreBaseline } : {}),
+    } : {}),
   };
 }

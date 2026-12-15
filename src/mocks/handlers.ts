@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import { config } from '../config';
-import type { AvailableRegistry, CategoryResponse, CreateGraphRunRequest, RegistryDetails } from '../types/api';
+import type { AvailableRegistry, CategoryResponse, CreateGraphRunRequest, RegistryDetails, ScenarioRunStatusResponse } from '../types/api';
 import { krknAiHandlers } from './krknAiHandlers';
 import { krknAiDownloadHandlers } from './krknAiDownloadHandlers';
 import { visualizeHandlers } from './visualizeHandlers';
@@ -555,6 +555,9 @@ export const handlers = [
   ...krknAiHandlers,
   ...krknAiDownloadHandlers,
   ...visualizeHandlers,
+  http.get(`${BASE}/health`, () =>
+    HttpResponse.json({ status: 'healthy', scenarioRunBaselineSupported: true }),
+  ),
   // ─── AUTH ───
   http.get(`${BASE}/auth/is-registered`, () =>
     HttpResponse.json({ registered: true }),
@@ -1076,7 +1079,7 @@ export const handlers = [
   // ─── SCENARIO RUN CONFIG ───
   http.get(`${BASE}/scenarios/run/:scenarioRunName/config`, ({ params }) => {
     const aiChild = listPreviewAiChildren().find((child) => child.run.scenarioRunName === params.scenarioRunName);
-    const run = mockScenarioRuns.find((r) => r.scenarioRunName === params.scenarioRunName);
+    const run = mockScenarioRuns.find((r) => r.scenarioRunName === params.scenarioRunName) as ScenarioRunStatusResponse | undefined;
     const scenarioName = aiChild?.run.scenarioName || run?.scenarioName || (params.scenarioRunName as string).replace(/-run-\d+$/, '');
     return HttpResponse.json({
       targetRequestId: 'target-001',
@@ -1084,6 +1087,8 @@ export const handlers = [
       scenarioImage: 'quay.io/krkn-chaos/krkn-hub:' + scenarioName,
       scenarioName,
       kubeconfigPath: '/root/.kube/config',
+      resiliencyScoreEnabled: run?.resiliencyScoreEnabled ?? aiChild?.run.resiliencyScoreEnabled,
+      resiliencyScoreBaseline: run?.resiliencyScoreBaseline ?? aiChild?.run.resiliencyScoreBaseline,
       environment: {
         NAMESPACE: 'default',
         DURATION: '60',

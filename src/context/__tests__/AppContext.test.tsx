@@ -33,6 +33,38 @@ const makeGraphRun = (overrides: Partial<GraphRunState> = {}): GraphRunState => 
 });
 
 describe('AppContext reducer', () => {
+  it('clears rerun score settings before starting a new workflow after cancellation', () => {
+    renderWithProvider();
+
+    act(() => {
+      capturedDispatch({
+        type: 'RERUN_SCENARIO',
+        payload: {
+          scenario: { name: 'pod-scenarios', private: false },
+          clusters: [{ operatorName: 'operator', clusterName: 'cluster' }],
+          environment: {},
+          kubeconfigPath: '/tmp/kubeconfig',
+          resiliencyScoreEnabled: true,
+          resiliencyScoreBaseline: 75,
+        },
+      });
+      capturedDispatch({
+        type: 'SCENARIO_DETAIL_SUCCESS',
+        payload: { scenarioDetail: { name: 'pod-scenarios', title: 'Pod Scenarios', description: '', fields: [] } },
+      });
+    });
+    expect(capturedState.rerunResiliencyScoreEnabled).toBe(true);
+    expect(capturedState.rerunResiliencyScoreBaseline).toBe(75);
+
+    act(() => capturedDispatch({ type: 'CANCEL_WORKFLOW' }));
+    expect(capturedState.rerunResiliencyScoreEnabled).toBeUndefined();
+    expect(capturedState.rerunResiliencyScoreBaseline).toBeUndefined();
+
+    act(() => capturedDispatch({ type: 'START_CREATE_WORKFLOW' }));
+    expect(capturedState.rerunResiliencyScoreEnabled).toBeUndefined();
+    expect(capturedState.rerunResiliencyScoreBaseline).toBeUndefined();
+  });
+
   describe('Krkn AI navigation', () => {
     it('returns from the mock AI page to the jobs list', () => {
       renderWithProvider();

@@ -5,6 +5,7 @@
  * per-cluster breakdown. Handles three display states:
  * - Calculating: spinning icon with "Calculating..." label
  * - No Baseline: blue info label when no valid baseline is configured
+ * - Incomplete: unavailable clusters shown alongside calculated scores
  * - Normal: colored score label with tooltip showing overall + per-cluster scores
  *
  * @example
@@ -36,6 +37,10 @@ export interface ResiliencyScoreTooltipProps {
   isCompact?: boolean;
   /** Optional class for styling the rendered label */
   labelClassName?: string;
+  /** Use binary pass/fail colors for standalone scenario runs. */
+  strictPassFail?: boolean;
+  /** Distinguish an enabled run with no usable score from a run without scoring. */
+  scoreEnabled?: boolean;
 }
 
 /** Info color used for no-baseline states */
@@ -62,26 +67,37 @@ function PerClusterBreakdown({
   scores,
   effectiveBaseline,
   useInfoColor,
+  strictPassFail,
 }: {
   scores: GraphClusterScore[];
   effectiveBaseline: number;
   useInfoColor: boolean;
+  strictPassFail: boolean;
 }) {
   return (
     <div>
       <div style={{ fontWeight: 'bold', fontSize: '11px', marginBottom: '4px' }}>Per-Cluster:</div>
       {scores.map(cs => {
-        const clusterColor = useInfoColor
-          ? INFO_COLOR
-          : getScoreColor(cs.calculated, cs.baseline ?? effectiveBaseline);
+        const clusterColor = cs.status === 'error'
+          ? 'var(--pf-v5-global--danger-color--100)'
+          : useInfoColor
+            ? INFO_COLOR
+            : strictPassFail
+              ? cs.status === 'fail' ? 'var(--pf-v5-global--danger-color--100)' : 'var(--pf-v5-global--success-color--100)'
+              : getScoreColor(cs.calculated, cs.baseline ?? effectiveBaseline);
         return (
-          <div key={cs.clusterName} style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', marginBottom: '2px' }}>
-            <span style={{ fontSize: '11px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '140px' }}>
-              {cs.clusterName}
-            </span>
-            <span style={{ fontWeight: 'bold', fontSize: '11px', color: clusterColor }}>
-              {formatScore(cs.calculated)}
-            </span>
+          <div key={cs.clusterName} style={{ marginBottom: '2px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
+              <span style={{ fontSize: '11px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '140px' }}>
+                {cs.clusterName}
+              </span>
+              <span style={{ fontWeight: 'bold', fontSize: '11px', color: clusterColor }}>
+                {cs.status === 'error' ? 'Unavailable' : formatScore(cs.calculated)}
+              </span>
+            </div>
+            {cs.status === 'error' && cs.message && (
+              <div style={{ fontSize: '11px', color: clusterColor, overflowWrap: 'anywhere' }}>{cs.message}</div>
+            )}
           </div>
         );
       })}
@@ -141,19 +157,22 @@ function ScoreHeader({
  * 1. **N/A** - No scores available (grey label)
  * 2. **Calculating** - Scores being computed (grey label with spinning icon)
  * 3. **No Baseline** - No valid baseline configured or any cluster has 'no-baseline' status (blue label)
- * 4. **Normal** - Score with color based on ratio to baseline (green/orange/red label)
+ * 4. **Incomplete** - Available score with extraction failures (red label)
+ * 5. **Normal** - Score with color based on ratio to baseline (green/orange/red label)
  */
 export function ResiliencyScoreTooltip({
   scores,
   baseline: explicitBaseline,
   isCompact = false,
   labelClassName,
+  strictPassFail = false,
+  scoreEnabled = false,
 }: ResiliencyScoreTooltipProps) {
   // No scores available
   if (!scores || scores.length === 0) {
     return (
-      <Tooltip content="Resiliency score not enabled for this run">
-        <Label className={labelClassName} isCompact={isCompact} color="grey">N/A</Label>
+      <Tooltip content={scoreEnabled ? 'Resiliency score unavailable for this run' : 'Resiliency score not enabled for this run'}>
+        <Label className={labelClassName} isCompact={isCompact} color="grey">{scoreEnabled ? 'Unavailable' : 'N/A'}</Label>
       </Tooltip>
     );
   }
@@ -169,14 +188,25 @@ export function ResiliencyScoreTooltip({
     );
   }
 
-  const avgScore = scores.reduce((sum, cs) => sum + cs.calculated, 0) / scores.length;
-  const isMulti = scores.length > 1;
+  const calculatedScores = scores.filter(cs => cs.status !== 'error');
+  const hasErrors = calculatedScores.length !== scores.length;
+  if (calculatedScores.length === 0) {
+    return (
+      <Tooltip content={<div style={{ maxWidth: '260px' }}><PerClusterBreakdown scores={scores} effectiveBaseline={explicitBaseline ?? 0} useInfoColor strictPassFail={strictPassFail} /></div>}>
+        <Label className={labelClassName} isCompact={isCompact} color="grey">Unavailable</Label>
+      </Tooltip>
+    );
+  }
+
+  const avgScore = calculatedScores.reduce((sum, cs) => sum + cs.calculated, 0) / calculatedScores.length;
+  const isMulti = calculatedScores.length > 1;
+  const showBreakdown = scores.length > 1;
 
   // Determine effective baseline
   const baseline = explicitBaseline ?? scores[0]?.baseline;
   const hasNoBaseline =
     baseline == null ||
-    baseline <= 0 ||
+    (strictPassFail ? baseline < 0 : baseline <= 0) ||
     scores.some(cs => cs.status === 'no-baseline');
 
   // No valid baseline - show neutral info display
@@ -193,11 +223,12 @@ export function ResiliencyScoreTooltip({
               title="Score"
               subtitle={<span style={{ color: INFO_COLOR }}>No Baseline</span>}
             />
-            {isMulti && (
+            {showBreakdown && (
               <PerClusterBreakdown
                 scores={scores}
                 effectiveBaseline={0}
                 useInfoColor
+                strictPassFail={strictPassFail}
               />
             )}
           </div>
@@ -211,8 +242,19 @@ export function ResiliencyScoreTooltip({
   }
 
   // Normal display with valid baseline
-  const scoreColor = getScoreColor(avgScore, baseline);
-  const labelDisplay = getLabelDisplay(avgScore, baseline);
+  const failed = scores.some(cs => cs.status === 'fail' || cs.status === 'error');
+  const scoreColor = hasErrors
+    ? 'var(--pf-v5-global--danger-color--100)'
+    : strictPassFail
+      ? failed ? 'var(--pf-v5-global--danger-color--100)' : 'var(--pf-v5-global--success-color--100)'
+      : getScoreColor(avgScore, baseline);
+  const labelDisplay = hasErrors
+    ? { color: 'red' as const, icon: <ExclamationCircleIcon /> }
+    : strictPassFail
+      ? failed
+        ? { color: 'red' as const, icon: <ExclamationCircleIcon /> }
+        : { color: 'green' as const, icon: <CheckCircleIcon /> }
+      : getLabelDisplay(avgScore, baseline);
 
   return (
     <Tooltip
@@ -223,21 +265,22 @@ export function ResiliencyScoreTooltip({
             isMulti={isMulti}
             borderColor={scoreColor}
             boxColor={scoreColor}
-            title="Overall Score"
+            title={hasErrors ? 'Available Score' : 'Overall Score'}
             subtitle={<>Baseline: {formatScore(baseline)}</>}
           />
-          {isMulti && (
+          {showBreakdown && (
             <PerClusterBreakdown
               scores={scores}
               effectiveBaseline={baseline}
               useInfoColor={false}
+              strictPassFail={strictPassFail}
             />
           )}
         </div>
       }
     >
       <Label className={labelClassName} isCompact={isCompact} color={labelDisplay.color} icon={labelDisplay.icon}>
-        {formatScore(avgScore)}{isMulti ? ' (avg)' : ''}
+        {formatScore(avgScore)}{isMulti ? ' (avg)' : ''}{hasErrors ? ' - Incomplete' : ''}
       </Label>
     </Tooltip>
   );
