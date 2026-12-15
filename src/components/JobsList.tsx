@@ -1136,9 +1136,16 @@ export function JobsList({
               // Handle standalone ScenarioRun
               const listedRun = item.run;
               const contextRun = scenarioRunDetailsByName.get(listedRun.scenarioRunName);
-              const run = listedRun.clusterJobs.length === 0 && contextRun
-                ? { ...listedRun, ...contextRun, rollbackEnabled: listedRun.rollbackEnabled ?? contextRun.rollbackEnabled, isRollback: listedRun.isRollback ?? contextRun.isRollback, clusterJobs: contextRun.clusterJobs ?? [] }
-                : { ...listedRun, rollbackEnabled: listedRun.rollbackEnabled ?? contextRun?.rollbackEnabled, isRollback: listedRun.isRollback ?? contextRun?.isRollback };
+              const runWithDetails = listedRun.clusterJobs.length === 0 && contextRun
+                ? { ...listedRun, ...contextRun, clusterJobs: contextRun.clusterJobs ?? [] }
+                : listedRun;
+              const run = {
+                ...runWithDetails,
+                rollbackEnabled: listedRun.rollbackEnabled ?? contextRun?.rollbackEnabled,
+                isRollback: listedRun.isRollback ?? contextRun?.isRollback,
+                resiliencyScoreEnabled: listedRun.resiliencyScoreEnabled ?? contextRun?.resiliencyScoreEnabled,
+                resiliencyScoreBaseline: listedRun.resiliencyScoreBaseline ?? contextRun?.resiliencyScoreBaseline,
+              };
               const customRunName = run.customRunName?.trim();
               const scenarioRunName = run.scenarioRunName.trim();
               const isRunExpanded = expandedRunIds.has(run.scenarioRunName);

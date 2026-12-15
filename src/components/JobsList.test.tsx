@@ -684,6 +684,52 @@ describe('JobsList - Replay actions', () => {
     expect(screen.queryByText('No completed clusters to replay')).not.toBeInTheDocument();
   });
 
+  it('fills missing listing score settings from details even when listing jobs are present', async () => {
+    const user = userEvent.setup();
+    const listingJob: ClusterJob = {
+      providerName: 'operator', clusterName: 'cluster-a', jobId: 'job-a', podName: 'pod-a', phase: 'Succeeded',
+    };
+    setMockJobs([makeScenarioJobItem('run-001', 'Succeeded', { clusterJobs: [listingJob] })]);
+    const detail: ScenarioRunState = {
+      scenarioRunName: 'run-001', scenarioName: 'pod-scenarios', phase: 'Succeeded', totalTargets: 1,
+      successfulJobs: 1, failedJobs: 0, runningJobs: 0, clusterJobs: [], createdAt: '2026-01-01T00:00:00Z',
+      resiliencyScoreEnabled: true, resiliencyScoreBaseline: 80,
+    };
+    render(<JobsList {...rerunDefaultProps} scenarioRunDetails={[detail]} />);
+
+    await user.click(screen.getByRole('button', { name: 'Actions for run run-001' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Replay' }));
+
+    expect(mockOnRerunScenario).toHaveBeenCalledWith(expect.objectContaining({
+      resiliencyScoreEnabled: true,
+      resiliencyScoreBaseline: 80,
+      clusterJobs: [listingJob],
+    }));
+  });
+
+  it('keeps explicit listing score settings over details, including false and zero', async () => {
+    const user = userEvent.setup();
+    const listed = makeScenarioJobItem('run-001', 'Succeeded', {
+      clusterJobs: [{ providerName: 'operator', clusterName: 'cluster-a', jobId: 'job-a', podName: 'pod-a', phase: 'Succeeded' }],
+    });
+    listed.scenarioRun = { ...listed.scenarioRun!, resiliencyScoreEnabled: false, resiliencyScoreBaseline: 0 };
+    setMockJobs([listed]);
+    const detail: ScenarioRunState = {
+      scenarioRunName: 'run-001', scenarioName: 'pod-scenarios', phase: 'Succeeded', totalTargets: 1,
+      successfulJobs: 1, failedJobs: 0, runningJobs: 0, clusterJobs: [], createdAt: '2026-01-01T00:00:00Z',
+      resiliencyScoreEnabled: true, resiliencyScoreBaseline: 75,
+    };
+    render(<JobsList {...rerunDefaultProps} scenarioRunDetails={[detail]} />);
+
+    await user.click(screen.getByRole('button', { name: 'Actions for run run-001' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Replay' }));
+
+    expect(mockOnRerunScenario).toHaveBeenCalledWith(expect.objectContaining({
+      resiliencyScoreEnabled: false,
+      resiliencyScoreBaseline: 0,
+    }));
+  });
+
   it.each(['Completed', 'Failed', 'PartiallyFailed'] as const)(
     'offers direct workflow replay for %s graph runs', async (phase) => {
       const user = userEvent.setup();

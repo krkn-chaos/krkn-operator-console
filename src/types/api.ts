@@ -159,6 +159,10 @@ export interface JobConfigResponse {
   cloudCredentialRef?: string;
   /** Categories visible to the current user and restored for replay. */
   categories?: string[];
+  /** Whether scoring was enabled on the saved run. */
+  resiliencyScoreEnabled?: boolean;
+  /** Baseline configured on the saved run, including zero. */
+  resiliencyScoreBaseline?: number;
 }
 
 export type SignatureStatus = 'signed' | 'unsigned' | 'untrusted' | 'unknown';
@@ -336,6 +340,12 @@ export interface ScenarioRunRequest {
   resiliencyScoreBaseline?: number;
   /** Visible category names to assign to the newly created run. */
   categories?: string[];
+}
+
+/** GET /api/v1/health; older operator APIs omit the capability flag. */
+export interface HealthResponse {
+  status: string;
+  scenarioRunBaselineSupported?: boolean;
 }
 
 export interface TargetJobResult {
@@ -999,12 +1009,12 @@ export interface ClusterResiliencyScore {
 export interface GraphClusterScore {
   /** Name of the cluster */
   clusterName: string;
-  /** Final calculated score for this cluster (0-100) */
+  /** Score for this cluster (0-100); ignored when status is error */
   calculated: number;
   /** User-defined baseline */
   baseline?: number;
-  /** Pass/fail/no-baseline status for this cluster */
-  status: 'pass' | 'fail' | 'no-baseline';
+  /** Comparison result, or an unavailable score when extraction failed */
+  status: 'pass' | 'fail' | 'no-baseline' | 'error';
   /** Human-readable result message */
   message?: string;
   /** Per-node score contributions within this cluster (nodeId -> score) */

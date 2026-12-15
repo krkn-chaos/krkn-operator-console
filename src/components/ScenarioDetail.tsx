@@ -185,16 +185,15 @@ export function ScenarioDetail({ scenarioName, registryConfig }: ScenarioDetailP
       mounted = false;
     };
   }, [registryConfig, rerunScenario, state.scenarios]);
-  const [enableResiliencyScore, setEnableResiliencyScore] = useState(state.rerunResiliencyScoreEnabled ?? false);
-  const [resiliencyScoreBaseline, setResiliencyScoreBaseline] = useState(state.rerunResiliencyScoreBaseline?.toString() ?? '');
+  const [enableResiliencyScore, setEnableResiliencyScore] = useState(rerunScenario ? state.rerunResiliencyScoreEnabled ?? false : false);
+  const [resiliencyScoreBaseline, setResiliencyScoreBaseline] = useState(rerunScenario ? state.rerunResiliencyScoreBaseline?.toString() ?? '' : '');
   const [baselineError, setBaselineError] = useState('');
 
   useEffect(() => {
-    if (!state.rerunScenario) return;
-    setEnableResiliencyScore(state.rerunResiliencyScoreEnabled ?? false);
-    setResiliencyScoreBaseline(state.rerunResiliencyScoreBaseline?.toString() ?? '');
+    setEnableResiliencyScore(rerunScenario ? state.rerunResiliencyScoreEnabled ?? false : false);
+    setResiliencyScoreBaseline(rerunScenario ? state.rerunResiliencyScoreBaseline?.toString() ?? '' : '');
     setBaselineError('');
-  }, [state.rerunScenario, state.rerunResiliencyScoreEnabled, state.rerunResiliencyScoreBaseline]);
+  }, [rerunScenario, state.rerunResiliencyScoreEnabled, state.rerunResiliencyScoreBaseline]);
 
   // Load available files for file reference mapping
   useEffect(() => {

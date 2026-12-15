@@ -152,16 +152,17 @@ describe('SCORE_CALCULATING', () => {
 });
 
 describe('toGraphClusterScores', () => {
-  it('compares calculated cluster scores and skips extraction errors', () => {
+  it('compares calculated scores and preserves extraction failures', () => {
     const scores: ClusterResiliencyScore[] = [
       { clusterName: 'passing', score: 100, status: 'calculated' },
       { clusterName: 'failing', score: 70, status: 'calculated' },
-      { clusterName: 'unavailable', score: 0, status: 'error' },
+      { clusterName: 'unavailable', score: 0, status: 'error', message: 'failed to fetch pod logs' },
     ];
 
     expect(toGraphClusterScores(scores, 80)).toEqual([
       { clusterName: 'passing', calculated: 100, baseline: 80, status: 'pass' },
       { clusterName: 'failing', calculated: 70, baseline: 80, status: 'fail' },
+      { clusterName: 'unavailable', calculated: 0, baseline: 80, status: 'error', message: 'failed to fetch pod logs' },
     ]);
   });
 

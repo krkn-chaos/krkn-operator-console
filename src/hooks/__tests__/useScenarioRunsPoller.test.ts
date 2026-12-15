@@ -133,6 +133,12 @@ describe('hasChanges', () => {
     expect(hasChanges(makeRunState(), makeRunState({ resiliencyScoreBaseline: 0 }))).toBe(true);
   });
 
+  it('detects scoring being enabled', () => {
+    const prev = makeRunState({ resiliencyScoreEnabled: false });
+    const next = makeRunState({ resiliencyScoreEnabled: true });
+    expect(hasChanges(prev, next)).toBe(true);
+  });
+
   it('returns false for identical states', () => {
     const run = makeRunState();
     expect(hasChanges(run, { ...run })).toBe(false);
@@ -229,6 +235,24 @@ describe('hasChanges', () => {
   it('detects resiliencyScores value change (same length)', () => {
     const prev = makeRunState({ resiliencyScores: [{ clusterName: 'c1', score: 70 }] });
     const next = makeRunState({ resiliencyScores: [{ clusterName: 'c1', score: 85 }] });
+    expect(hasChanges(prev, next)).toBe(true);
+  });
+
+  it('detects a zero score changing from calculated to error', () => {
+    const prev = makeRunState({ resiliencyScores: [{ clusterName: 'c1', score: 0, status: 'calculated' }] });
+    const next = makeRunState({ resiliencyScores: [{ clusterName: 'c1', score: 0, status: 'error' }] });
+    expect(hasChanges(prev, next)).toBe(true);
+  });
+
+  it('detects a score moving to a different cluster', () => {
+    const prev = makeRunState({ resiliencyScores: [{ clusterName: 'c1', score: 0 }] });
+    const next = makeRunState({ resiliencyScores: [{ clusterName: 'c2', score: 0 }] });
+    expect(hasChanges(prev, next)).toBe(true);
+  });
+
+  it('detects an extraction message changing', () => {
+    const prev = makeRunState({ resiliencyScores: [{ clusterName: 'c1', score: 0, status: 'error', message: 'missing report' }] });
+    const next = makeRunState({ resiliencyScores: [{ clusterName: 'c1', score: 0, status: 'error', message: 'logs unavailable' }] });
     expect(hasChanges(prev, next)).toBe(true);
   });
 

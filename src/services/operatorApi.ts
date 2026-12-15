@@ -1,5 +1,5 @@
 import { config } from '../config';
-import { BaseApiClient, authenticatedFetch } from '../utils/apiClient';
+import { BaseApiClient, authenticatedFetch, isApiError } from '../utils/apiClient';
 import type { PaginationMeta } from '../types/websocket';
 import { parseRollbackAvailability } from './rollbackAvailability';
 import type {
@@ -11,6 +11,7 @@ import type {
   ScenarioDetail,
   ScenarioGlobals,
   ScenarioRunRequest,
+  HealthResponse,
   CreateScenarioRunResponse,
   ScenarioRunStatusResponse,
   JobStatusResponse,
@@ -247,10 +248,30 @@ class OperatorApiClient extends BaseApiClient {
    * @returns Promise with scenarioRunName and basic info
    */
   async runScenario(request: ScenarioRunRequest): Promise<CreateScenarioRunResponse> {
-    return this.fetchJson<CreateScenarioRunResponse>('/scenarios/run', {
-      method: 'POST',
-      body: JSON.stringify(request),
-    });
+    const hasScoredBaseline = request.resiliencyScoreEnabled === true && request.resiliencyScoreBaseline !== undefined;
+    if (hasScoredBaseline) {
+      let health: HealthResponse;
+      try {
+        health = await this.fetchJson<HealthResponse>('/health', { cache: 'no-store' });
+      } catch {
+        throw new Error('Unable to verify operator support for score baselines. Retry shortly. No run was submitted.');
+      }
+      if (health?.scenarioRunBaselineSupported !== true) {
+        throw new Error('This operator API does not yet support score baselines. Retry after the operator update. No run was submitted.');
+      }
+    }
+
+    try {
+      return await this.fetchJson<CreateScenarioRunResponse>('/scenarios/run', {
+        method: 'POST',
+        body: JSON.stringify(request),
+      });
+    } catch (error) {
+      if (hasScoredBaseline && isApiError(error) && error.status === 400 && error.message === 'Invalid request body') {
+        throw new Error('The operator API rejected the scored run while it may still be updating. Retry shortly. No run was submitted.');
+      }
+      throw error;
+    }
   }
 
   /**

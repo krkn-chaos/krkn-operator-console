@@ -451,7 +451,7 @@ describe('useScenarioRunsPoller fetchRunDetails', () => {
     expect(operatorApi.getScenarioRunStatus).toHaveBeenCalledTimes(2);
   });
 
-  it('preserves terminal phase in dispatched update', async () => {
+  it('preserves terminal phase and baseline when details omit the baseline', async () => {
     const details: ScenarioRunStatusResponse = {
       scenarioRunName: 'run-001',
       phase: 'Running',
@@ -464,7 +464,7 @@ describe('useScenarioRunsPoller fetchRunDetails', () => {
     vi.mocked(operatorApi.getScenarioRunStatus).mockResolvedValue(details);
 
     const { result } = renderHook(() => useScenarioRunsPoller());
-    const base = makeRunState({ phase: 'Succeeded' });
+    const base = makeRunState({ phase: 'Succeeded', resiliencyScoreBaseline: 80 });
 
     await act(async () => {
       await result.current.fetchRunDetails('run-001', base);
@@ -473,6 +473,33 @@ describe('useScenarioRunsPoller fetchRunDetails', () => {
     const updateCall = mockDispatch.mock.calls.find(([a]) => a.type === 'UPDATE_SCENARIO_RUN');
     expect(updateCall).toBeDefined();
     expect(updateCall![0].payload.run.phase).toBe('Succeeded');
+    expect(updateCall![0].payload.run.resiliencyScoreBaseline).toBe(80);
     expect(updateCall![0].payload.run.clusterJobs).toEqual(details.clusterJobs);
+  });
+
+  it('uses a supplied baseline when refreshing terminal run details', async () => {
+    const details: ScenarioRunStatusResponse = {
+      scenarioRunName: 'run-001',
+      phase: 'Running',
+      totalTargets: 1,
+      successfulJobs: 1,
+      failedJobs: 0,
+      runningJobs: 0,
+      clusterJobs: [{ providerName: 'krkn', clusterName: 'c1', jobId: 'j1', podName: 'p1', phase: 'Succeeded', startTime: '' }],
+      resiliencyScoreBaseline: 65,
+    };
+    vi.mocked(operatorApi.getScenarioRunStatus).mockResolvedValue(details);
+
+    const { result } = renderHook(() => useScenarioRunsPoller());
+    const base = makeRunState({ phase: 'Succeeded', resiliencyScoreBaseline: 80 });
+
+    await act(async () => {
+      await result.current.fetchRunDetails('run-001', base);
+    });
+
+    const updateCall = mockDispatch.mock.calls.find(([a]) => a.type === 'UPDATE_SCENARIO_RUN');
+    expect(updateCall).toBeDefined();
+    expect(updateCall![0].payload.run.phase).toBe('Succeeded');
+    expect(updateCall![0].payload.run.resiliencyScoreBaseline).toBe(65);
   });
 });

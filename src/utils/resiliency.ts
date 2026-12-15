@@ -43,11 +43,14 @@ export function allClustersPassed(scores: GraphClusterScore[]): boolean {
 }
 
 export function toGraphClusterScores(scores: ClusterResiliencyScore[], baseline?: number): GraphClusterScore[] {
-  return scores.filter(cs => cs.status !== 'error').map(cs => ({
+  return scores.map(cs => ({
     clusterName: cs.clusterName,
     calculated: cs.score,
     ...(baseline !== undefined ? { baseline } : {}),
-    status: baseline === undefined ? 'no-baseline' as const : cs.score >= baseline ? 'pass' as const : 'fail' as const,
+    status: cs.status === 'error' ? 'error' as const
+      : baseline === undefined ? 'no-baseline' as const
+        : cs.score >= baseline ? 'pass' as const : 'fail' as const,
+    ...(cs.status === 'error' && cs.message !== undefined ? { message: cs.message } : {}),
   }));
 }
 

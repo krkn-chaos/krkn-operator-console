@@ -8,6 +8,8 @@ export function buildRerunIntent(
   const clusters = Object.entries(config.targetClusters).flatMap(
     ([operatorName, clusterNames]) => clusterNames.map(clusterName => ({ operatorName, clusterName })),
   );
+  const scoreEnabled = config.resiliencyScoreEnabled ?? run.resiliencyScoreEnabled;
+  const scoreBaseline = config.resiliencyScoreBaseline ?? run.resiliencyScoreBaseline;
 
   return {
     scenario: config.scenario ?? {
@@ -22,9 +24,9 @@ export function buildRerunIntent(
     categories: config.categories,
     workspace: config.workspace,
     rollbackEnabled: config.rollbackEnabled,
-    ...(run.resiliencyScoreEnabled ? {
+    ...(scoreEnabled ? {
       resiliencyScoreEnabled: true,
-      ...(run.resiliencyScoreBaseline !== undefined ? { resiliencyScoreBaseline: run.resiliencyScoreBaseline } : {}),
+      ...(scoreBaseline !== undefined ? { resiliencyScoreBaseline: scoreBaseline } : {}),
     } : {}),
   };
 }

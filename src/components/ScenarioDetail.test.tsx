@@ -1412,6 +1412,21 @@ describe('ScenarioDetail', () => {
       ));
     });
 
+    it('starts a non-rerun scenario with scoring disabled despite stale rerun settings', async () => {
+      const user = userEvent.setup();
+      renderWithContext({
+        rerunScenario: null,
+        rerunResiliencyScoreEnabled: true,
+        rerunResiliencyScoreBaseline: 75,
+      });
+
+      await user.click(screen.getByRole('button', { name: /Preview Configuration/i }));
+      const scoreSwitch = screen.getByRole('checkbox');
+      expect(scoreSwitch).not.toBeChecked();
+      await user.click(scoreSwitch);
+      expect((screen.getByRole('spinbutton', { name: /baseline score/i }) as HTMLInputElement).value).toBe('');
+    });
+
     it('restores score settings after replay configuration loads into mounted form', async () => {
       const initialState = {
         ...baseState,
@@ -1437,6 +1452,39 @@ describe('ScenarioDetail', () => {
 
       await waitFor(() => expect(screen.getByRole('checkbox')).toBeChecked());
       expect(screen.getByRole('spinbutton', { name: /baseline score/i })).toHaveValue(75);
+    });
+
+    it('clears mounted score settings when a rerun ends', async () => {
+      const user = userEvent.setup();
+      const rerunState = {
+        ...baseState,
+        startInPreview: true,
+        scenarios: [{ name: 'pod-scenarios', signature_status: 'signed' as const }],
+        rerunScenario: { name: 'pod-scenarios', private: false },
+        rerunResiliencyScoreEnabled: true,
+        rerunResiliencyScoreBaseline: 75,
+      };
+      const { rerender } = renderWithContext(rerunState);
+      await waitForSignatureVerification();
+      expect(screen.getByRole('checkbox')).toBeChecked();
+
+      rerender(
+        <AppContext.Provider value={{
+          state: {
+            ...rerunState,
+            rerunScenario: null,
+            rerunResiliencyScoreEnabled: undefined,
+            rerunResiliencyScoreBaseline: undefined,
+          },
+          dispatch: mockDispatch,
+        }}>
+          <ScenarioDetail scenarioName="pod-scenarios" registryConfig={null} />
+        </AppContext.Provider>,
+      );
+
+      await waitFor(() => expect(screen.getByRole('checkbox')).not.toBeChecked());
+      await user.click(screen.getByRole('checkbox'));
+      expect((screen.getByRole('spinbutton', { name: /baseline score/i }) as HTMLInputElement).value).toBe('');
     });
 
     it('rejects a negative baseline before submitting', async () => {

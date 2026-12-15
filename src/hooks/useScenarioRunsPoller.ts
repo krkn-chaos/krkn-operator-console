@@ -241,6 +241,7 @@ export function useScenarioRunsPoller() {
 export function hasChanges(prev: ScenarioRunState, next: ScenarioRunState): boolean {
   if (prev.rollbackEnabled !== next.rollbackEnabled) return true;
   if (prev.isRollback !== next.isRollback) return true;
+  if (prev.resiliencyScoreEnabled !== next.resiliencyScoreEnabled) return true;
   if (prev.resiliencyScoreBaseline !== next.resiliencyScoreBaseline) return true;
   if (prev.phase !== next.phase) return true;
   if (prev.totalTargets !== next.totalTargets) return true;
@@ -254,7 +255,12 @@ export function hasChanges(prev: ScenarioRunState, next: ScenarioRunState): bool
   if ((prevScores?.length ?? 0) !== (nextScores?.length ?? 0)) return true;
   if (prevScores && nextScores) {
     for (let i = 0; i < prevScores.length; i++) {
-      if (prevScores[i].score !== nextScores[i].score) return true;
+      const prevScore = prevScores[i];
+      const nextScore = nextScores[i];
+      if (prevScore.clusterName !== nextScore.clusterName ||
+          prevScore.score !== nextScore.score ||
+          prevScore.status !== nextScore.status ||
+          prevScore.message !== nextScore.message) return true;
     }
   }
 

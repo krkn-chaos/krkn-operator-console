@@ -236,7 +236,7 @@ function App() {
   };
 
   const startScenarioReplay = async (
-    run: Pick<ScenarioRunState, 'scenarioName' | 'registryName'>,
+    run: Pick<ScenarioRunState, 'scenarioName' | 'registryName' | 'resiliencyScoreEnabled' | 'resiliencyScoreBaseline'>,
     loadConfig: () => Promise<JobConfigResponse>,
   ) => {
     dispatch({ type: 'INIT_START' });

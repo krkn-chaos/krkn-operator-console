@@ -417,6 +417,8 @@ function appReducer(state: AppState, action: AppAction): AppState {
         rerunKubeconfigPath: null,
         rerunWorkspace: null,
         rerunRollbackEnabled: false,
+        rerunResiliencyScoreEnabled: undefined,
+        rerunResiliencyScoreBaseline: undefined,
         error: null,
       };
 
