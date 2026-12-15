@@ -207,4 +207,58 @@ describe('SaveWorkflowModal', () => {
     expect(groupInput).toBeInTheDocument();
     expect(document.querySelector('label[for="group-search"]')).toBeInTheDocument();
   });
+
+  const workflowWithTriggerToken = {
+    workflow: {
+      nodes: [
+        {
+          nodeId: 'wait-for-trigger',
+          nodeType: 'trigger',
+          status: 'configured',
+          config: {
+            scenarioFormValues: { TRIGGER_HTTP_BEARER_TOKEN: 'secret-token' },
+          },
+        },
+      ],
+      edges: [],
+      nextNodeNumber: 2,
+    },
+    setSavedWorkflow: mockSetSavedWorkflow,
+  } as unknown as ReturnType<typeof useStudioContext>;
+
+  it('blocks public sharing when the workflow contains a secret trigger token', async () => {
+    vi.mocked(useStudioContext).mockReturnValue(workflowWithTriggerToken);
+    const user = userEvent.setup();
+    render(
+      <SaveWorkflowModal isOpen onClose={mockOnClose} onSuccess={mockOnSuccess} />,
+    );
+
+    // The warning explains why public sharing is unavailable.
+    expect(screen.getByText('Public sharing disabled')).toBeInTheDocument();
+    expect(screen.getByText(/TRIGGER_HTTP_BEARER_TOKEN/)).toBeInTheDocument();
+
+    // Public is disabled and group access is selected instead.
+    expect(screen.getByRole('radio', { name: 'Public (available to all users)' })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: 'Assign to group' })).toBeChecked();
+
+    // Saving without a group shows the group error instead of submitting a
+    // public workflow carrying the token.
+    await user.type(screen.getByPlaceholderText('e.g., network-chaos-suite'), 'token-workflow');
+    await user.click(screen.getByRole('button', { name: /save/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Group selection is required')).toBeInTheDocument();
+    });
+    expect(workflowsApi.createWorkflow).not.toHaveBeenCalled();
+  });
+
+  it('keeps public sharing available when no secret trigger values are present', () => {
+    render(
+      <SaveWorkflowModal isOpen onClose={mockOnClose} onSuccess={mockOnSuccess} />,
+    );
+
+    expect(screen.queryByText('Public sharing disabled')).not.toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Public (available to all users)' })).toBeEnabled();
+    expect(screen.getByRole('radio', { name: 'Public (available to all users)' })).toBeChecked();
+  });
 });

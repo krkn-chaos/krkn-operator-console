@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
   Modal,
   ModalVariant,
@@ -34,6 +34,7 @@ import { useStudioContext, buildGraph } from './StudioContext';
 import { useNotifications } from '../../hooks';
 import { useRole } from '../../hooks/useRole';
 import { isApiError } from '../../utils/apiClient';
+import { findSecretTriggerValue } from '../../utils/triggerSecrets';
 import type { GroupResponse } from '../../types/api';
 
 const FILENAME_PATTERN = /^[a-zA-Z0-9._-]+$/;
@@ -86,6 +87,13 @@ export function SaveWorkflowModal({ isOpen, onClose, onSuccess }: SaveWorkflowMo
   const [error, setError] = useState<string | null>(null);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
+  // Secret trigger values (HTTP/Prometheus bearer tokens) must never be
+  // persisted in a public workflow: any reader could recover them from the
+  // stored payloads. The operator rejects such saves; disable the option here
+  // so users get the explanation before submitting.
+  const secretTriggerField = useMemo(() => findSecretTriggerValue(workflow), [workflow]);
+  const publicSharingBlocked = secretTriggerField !== null;
+
   useEffect(() => {
     if (!isOpen) return;
     operatorApi.getGroups()
@@ -100,6 +108,13 @@ export function SaveWorkflowModal({ isOpen, onClose, onSuccess }: SaveWorkflowMo
     }
   }, [isAdmin, availableGroups, accessType, selectedGroup]);
 
+  // Never leave public selected while the workflow carries secret values.
+  useEffect(() => {
+    if (publicSharingBlocked && accessType === 'public') {
+      setAccessType('group');
+    }
+  }, [publicSharingBlocked, accessType]);
+
   const validate = (): boolean => {
     const errors: Record<string, string> = {};
     if (!name.trim()) {
@@ -109,6 +124,9 @@ export function SaveWorkflowModal({ isOpen, onClose, onSuccess }: SaveWorkflowMo
     }
     if (accessType === 'group' && !selectedGroup) {
       errors.group = 'Group selection is required';
+    }
+    if (publicSharingBlocked && accessType === 'public') {
+      errors.access = `Public sharing is disabled because the workflow contains the secret trigger value ${secretTriggerField}. Clear the token or save with group access.`;
     }
     setValidationErrors(errors);
     return Object.keys(errors).length === 0;
@@ -215,6 +233,13 @@ export function SaveWorkflowModal({ isOpen, onClose, onSuccess }: SaveWorkflowMo
         </FormGroup>
 
         <FormGroup label="Access Control" isRequired fieldId="access-control">
+          {publicSharingBlocked && (
+            <Alert variant="warning" isInline title="Public sharing disabled" style={{ marginBottom: '1rem' }}>
+              This workflow contains the secret trigger value {secretTriggerField}. Public workflows are
+              readable by every user, so the token would be exposed. Save with group access, or clear the
+              token to share the workflow publicly.
+            </Alert>
+          )}
           {isAdmin && (
             <>
               <Radio
@@ -223,7 +248,7 @@ export function SaveWorkflowModal({ isOpen, onClose, onSuccess }: SaveWorkflowMo
                 label="Public (available to all users)"
                 isChecked={accessType === 'public'}
                 onChange={() => setAccessType('public')}
-                isDisabled={isSaving}
+                isDisabled={isSaving || publicSharingBlocked}
               />
               <Radio
                 id="wf-access-group"
@@ -237,13 +262,25 @@ export function SaveWorkflowModal({ isOpen, onClose, onSuccess }: SaveWorkflowMo
           )}
 
           {!isAdmin && groupsLoaded && availableGroups.length === 0 && (
-            <Radio
-              id="wf-access-public-forced"
-              name="wf-access-type"
-              label="Public file (available to all)"
-              isChecked={true}
-              isDisabled={true}
-            />
+            <>
+              <Radio
+                id="wf-access-public-forced"
+                name="wf-access-type"
+                label="Public file (available to all)"
+                isChecked={true}
+                isDisabled={true}
+              />
+              {publicSharingBlocked && (
+                <FormHelperText>
+                  <HelperText>
+                    <HelperTextItem variant="error">
+                      Clear the {secretTriggerField} trigger token before saving: this account has no group
+                      to restrict access to, and public workflows cannot contain secret values.
+                    </HelperTextItem>
+                  </HelperText>
+                </FormHelperText>
+              )}
+            </>
           )}
 
           {!isAdmin && groupsLoaded && availableGroups.length > 0 && (
@@ -254,7 +291,7 @@ export function SaveWorkflowModal({ isOpen, onClose, onSuccess }: SaveWorkflowMo
                 label="Public file"
                 isChecked={accessType === 'public'}
                 onChange={() => setAccessType('public')}
-                isDisabled={isSaving}
+                isDisabled={isSaving || publicSharingBlocked}
               />
               <Radio
                 id="wf-access-group"
@@ -271,6 +308,14 @@ export function SaveWorkflowModal({ isOpen, onClose, onSuccess }: SaveWorkflowMo
             <div style={{ color: 'var(--pf-v5-global--Color--200)', fontSize: '0.9em' }}>
               Loading access options...
             </div>
+          )}
+
+          {validationErrors.access && (
+            <FormHelperText>
+              <HelperText>
+                <HelperTextItem variant="error">{validationErrors.access}</HelperTextItem>
+              </HelperText>
+            </FormHelperText>
           )}
         </FormGroup>
 
@@ -376,7 +421,7 @@ export function SaveWorkflowModal({ isOpen, onClose, onSuccess }: SaveWorkflowMo
           <Button
             variant="primary"
             onClick={handleSave}
-            isDisabled={!name.trim() || isSaving}
+            isDisabled={!name.trim() || isSaving || (publicSharingBlocked && accessType === 'public')}
             icon={isSaving ? <Spinner size="sm" /> : undefined}
           >
             {isSaving ? 'Saving...' : 'Save'}
