@@ -17,6 +17,10 @@ import { ExclamationCircleIcon } from '@patternfly/react-icons';
 import type { ScenarioField, ScenarioFormValues, StringField, EnumField } from '../types/api';
 import { getInjectedFieldPlaceholder, isSecretField } from '../utils/fieldUtils';
 import { ClusterAwareField } from './ClusterAwareField';
+import { ManagedFileField } from './ManagedFileField';
+import type { SharedFileCatalog } from './ManagedFileField';
+import { takenMountsForVariable } from '../utils/fieldUtils';
+import type { FileSelectionsByVariable } from '../utils/fieldUtils';
 import type { ClusterFieldOptionState } from '../utils/clusterParameterOptions';
 
 interface DynamicFormBuilderProps {
@@ -27,9 +31,18 @@ interface DynamicFormBuilderProps {
   disabledFields?: string[];
   clusterOptions?: Record<string, ClusterFieldOptionState>;
   onClusterOptionsOpen?: (variable: string) => void;
+  /** Shared managed-file catalog so dropdowns and submission see one list. */
+  sharedFiles?: SharedFileCatalog;
+  /**
+   * Managed-file selections across all fields of the node (variable →
+   * fileId + mountPath), used to block selecting a file another field
+   * already mounts at a different path. Omit when duplicates are safe
+   * (e.g. the run view submits a fileReferences list).
+   */
+  fileSelections?: FileSelectionsByVariable;
 }
 
-export function DynamicFormBuilder({ fields, values, onChange, disabledFields: externalDisabledFields = [], clusterOptions, onClusterOptionsOpen }: DynamicFormBuilderProps) {
+export function DynamicFormBuilder({ fields, values, onChange, disabledFields: externalDisabledFields = [], clusterOptions, onClusterOptionsOpen, sharedFiles, fileSelections }: DynamicFormBuilderProps) {
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
   const initializedFieldsKey = useRef<string | null>(null);
   const validationTimeouts = useRef<{ [key: string]: number }>({});
@@ -98,12 +111,19 @@ export function DynamicFormBuilder({ fields, values, onChange, disabledFields: e
     }
   }, []);
 
-  const handleChange = (variable: string, value: string | number | boolean | File) => {
+  const handleChange = (variable: string, value: string | number | boolean | File | undefined) => {
     if (disabledFields.has(variable)) {
       return;
     }
 
-    const newValues = { ...values, [variable]: value };
+    // "Use default" on a managed-file field emits undefined: drop the key so
+    // consumers fall back to the schema default instead of storing a value.
+    const newValues = { ...values };
+    if (value === undefined) {
+      delete newValues[variable];
+    } else {
+      newValues[variable] = value;
+    }
 
     const changedField = fields.find(f => f.variable === variable);
     if (changedField?.mutually_excludes && (value === 'true' || value === true)) {
@@ -366,7 +386,19 @@ export function DynamicFormBuilder({ fields, values, onChange, disabledFields: e
         );
 
       case 'file':
-      case 'file_base64':
+        return (
+          <ManagedFileField
+            key={field.variable}
+            field={field}
+            value={value}
+            onChange={handleChange}
+            isDisabled={isFieldDisabled}
+            sharedFiles={sharedFiles}
+            takenMounts={takenMountsForVariable(fileSelections, field.variable)}
+          />
+        );
+
+      case 'file_base64': {
         return (
           <FormGroup
             key={field.variable}
@@ -400,6 +432,7 @@ export function DynamicFormBuilder({ fields, values, onChange, disabledFields: e
             )}
           </FormGroup>
         );
+      }
 
       default:
         return null;
@@ -417,7 +450,9 @@ export function DynamicFormBuilder({ fields, values, onChange, disabledFields: e
   // Initialize form values with defaults
   // Only initialize once per unique fields configuration
   useEffect(() => {
-    const valueFields = fields.filter(f => f.type !== 'group');
+    const valueFields = fields.filter(
+      (f) => f.type !== 'group' && f.type !== 'file'
+    );
     const fieldsKey = valueFields
       .map(f => `${f.variable}:${f.type}:${f.default}:${f.secret}`)
       .sort()

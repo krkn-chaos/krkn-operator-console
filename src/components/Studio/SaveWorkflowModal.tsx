@@ -30,7 +30,7 @@ import { FiX } from 'react-icons/fi';
 import './SaveWorkflowModal.css';
 import { operatorApi } from '../../services/operatorApi';
 import { workflowsApi } from '../../services/workflowsApi';
-import { useStudioContext, buildGraph } from './StudioContext';
+import { useStudioContext, buildValidatedGraph } from './StudioContext';
 import { useNotifications } from '../../hooks';
 import { useRole } from '../../hooks/useRole';
 import { isApiError } from '../../utils/apiClient';
@@ -138,6 +138,15 @@ export function SaveWorkflowModal({ isOpen, onClose, onSuccess }: SaveWorkflowMo
     const trimmedName = name.trim();
     const groupsArray = accessType === 'group' && selectedGroup ? [selectedGroup] : [];
 
+    // Refuse to store a graph that silently loses a file mount: an imported
+    // or hand-edited layout can carry one file mounted at two paths, which
+    // the graph's fileId-keyed volumes map cannot represent.
+    const graphResult = buildValidatedGraph(workflow);
+    if ('error' in graphResult) {
+      setError(graphResult.error);
+      return;
+    }
+
     setIsSaving(true);
     setError(null);
     try {
@@ -147,7 +156,7 @@ export function SaveWorkflowModal({ isOpen, onClose, onSuccess }: SaveWorkflowMo
 
     const response = await workflowsApi.createWorkflow({
         workflowName: trimmedName,
-        graph: buildGraph(workflow),
+        graph: graphResult.graph,
         studioLayout: workflow,
         description: description.trim() || undefined,
         availableToAll: accessType === 'public',
@@ -198,7 +207,7 @@ export function SaveWorkflowModal({ isOpen, onClose, onSuccess }: SaveWorkflowMo
     >
       <Form>
         {error && (
-          <Alert variant="danger" isInline title="Name already exists" style={{ marginBottom: '1rem' }}>
+          <Alert variant="danger" isInline title="Cannot save workflow" style={{ marginBottom: '1rem' }}>
             {error}
           </Alert>
         )}

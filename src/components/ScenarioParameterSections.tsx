@@ -12,6 +12,8 @@ import {
   FormSelectOption,
 } from '@patternfly/react-core';
 import { DynamicFormBuilder } from './DynamicFormBuilder';
+import type { SharedFileCatalog } from './ManagedFileField';
+import type { FileSelectionsByVariable } from '../utils/fieldUtils';
 import { DynamicFormBuilderWithTracking } from './DynamicFormBuilderWithTracking';
 import type { ClusterFieldOptionState } from '../utils/clusterParameterOptions';
 import type { ScenarioField, ScenarioFormValues, TouchedFields, ElasticsearchConfig, CloudCredential } from '../types/api';
@@ -48,6 +50,14 @@ interface ScenarioParameterSectionsProps {
   appliedCloudCredName: string;
   /** CLOUD_TYPE used to hide other providers' optional credential fields */
   activeCloudType?: string;
+  /** Shared managed-file catalog so dropdowns and submission see one list. */
+  sharedFiles?: SharedFileCatalog;
+  /**
+   * Managed-file selections across all fields of the node (variable →
+   * fileId + mountPath), used to block selecting a file another field
+   * already mounts at a different path.
+   */
+  fileSelections?: FileSelectionsByVariable;
 }
 
 export function ScenarioParameterSections({
@@ -79,6 +89,8 @@ export function ScenarioParameterSections({
   onSelectCloudCredential,
   appliedCloudCredName,
   activeCloudType,
+  sharedFiles,
+  fileSelections,
 }: ScenarioParameterSectionsProps) {
   const cloudDisabledFields = getCloudDisabledFields(appliedCloudCredName);
   const esDisabledFields = appliedEsConfigName ? ['ES_PASSWORD'] : [];
@@ -164,6 +176,8 @@ export function ScenarioParameterSections({
                   disabledFields={cloudDisabledFields}
                   clusterOptions={scenarioClusterOptions}
                   onClusterOptionsOpen={onScenarioClusterOptionsOpen}
+                  sharedFiles={sharedFiles}
+                  fileSelections={fileSelections}
                 />
               ) : (
                 <div style={{ padding: '1rem', textAlign: 'center', color: 'var(--pf-v5-global--Color--200)' }}>
@@ -237,6 +251,8 @@ export function ScenarioParameterSections({
                     disabledFields={disabledFields}
                     clusterOptions={globalClusterOptions}
                     onClusterOptionsOpen={onGlobalClusterOptionsOpen}
+                    sharedFiles={sharedFiles}
+                    fileSelections={fileSelections}
                   />
                 </CardBody>
               </Card>

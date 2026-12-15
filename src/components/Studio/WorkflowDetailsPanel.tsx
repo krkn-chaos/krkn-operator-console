@@ -29,7 +29,7 @@ import { CheckIcon, TimesIcon } from '@patternfly/react-icons';
 import { FiX } from 'react-icons/fi';
 import { operatorApi } from '../../services/operatorApi';
 import { workflowsApi } from '../../services/workflowsApi';
-import { useStudioContext, buildGraph, mergeVisibleCategorySelection } from './StudioContext';
+import { useStudioContext, buildValidatedGraph, mergeVisibleCategorySelection } from './StudioContext';
 import { useNotifications } from '../../hooks';
 import { useRole } from '../../hooks/useRole';
 import { isApiError } from '../../utils/apiClient';
@@ -145,11 +145,19 @@ export function WorkflowDetailsPanel() {
       ? mergeVisibleCategorySelection(savedWorkflow.categories, selectedCategories, visibleCategories)
       : savedWorkflow.categories ?? selectedCategories;
 
+    // Refuse to store a graph that silently loses a file mount (one file
+    // mounted at two paths, possible via import or hand-edited layouts).
+    const graphResult = buildValidatedGraph(snapshotAtSave);
+    if ('error' in graphResult) {
+      showError('Update blocked', graphResult.error);
+      return;
+    }
+
     setIsSaving(true);
     try {
       await workflowsApi.updateWorkflow(savedWorkflow.workflowId, {
         workflowName: trimmedName,
-        graph: buildGraph(snapshotAtSave),
+        graph: graphResult.graph,
         studioLayout: snapshotAtSave,
         description: editDescription.trim() || undefined,
         availableToAll: editAccessType === 'public',

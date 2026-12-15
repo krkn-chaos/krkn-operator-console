@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { WorkflowDetailsPanel } from '../WorkflowDetailsPanel';
 import { workflowsApi } from '../../../services/workflowsApi';
 import { operatorApi } from '../../../services/operatorApi';
-import { useStudioContext, buildGraph } from '../StudioContext';
+import { useStudioContext, buildGraph, buildValidatedGraph } from '../StudioContext';
 import { useNotifications } from '../../../hooks';
 import { useRole } from '../../../hooks/useRole';
 import { isApiError } from '../../../utils/apiClient';
@@ -60,6 +60,7 @@ describe('WorkflowDetailsPanel - 409 conflict handling', () => {
     });
 
     vi.mocked(buildGraph).mockReturnValue({});
+    vi.mocked(buildValidatedGraph).mockReturnValue({ graph: {} });
     vi.mocked(operatorApi.getGroups).mockResolvedValue({ groups: [] });
 
     // isApiError returns true for errors with a numeric status property
