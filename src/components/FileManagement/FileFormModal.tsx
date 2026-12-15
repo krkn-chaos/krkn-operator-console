@@ -14,6 +14,7 @@ interface FileFormModalProps {
   mode: 'create' | 'edit';
   initialData?: FileInfo;
   categoriesSupported?: boolean;
+  fileTypes?: string[];
   onClose: () => void;
   onSuccess: () => void;
 }
@@ -23,6 +24,7 @@ export function FileFormModal({
   mode,
   initialData,
   categoriesSupported,
+  fileTypes,
   onClose,
   onSuccess,
 }: FileFormModalProps) {
@@ -37,6 +39,7 @@ export function FileFormModal({
         mode={mode}
         initialData={initialData}
         categoriesSupported={categoriesSupported}
+        fileTypes={fileTypes}
         onSuccess={onSuccess}
         onCancel={onClose}
       />
