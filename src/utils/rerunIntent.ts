@@ -29,5 +29,8 @@ export function buildRerunIntent(
       ...(scoreBaseline !== undefined ? { resiliencyScoreBaseline: scoreBaseline } : {}),
     } : {}),
     ...(config.fileReferences?.length ? { fileReferences: config.fileReferences } : {}),
+    // Keep the replayed run's retry setting instead of resetting to the
+    // wizard default; absent on payloads from older backends.
+    maxRetries: config.maxRetries,
   };
 }

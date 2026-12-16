@@ -157,6 +157,7 @@ describe('ScenarioDetail', () => {
     rerunCloudCredentialRef: null,
     rerunWorkspace: null,
     rerunRollbackEnabled: false,
+    rerunMaxRetries: undefined,
     notifications: [],
   };
 
@@ -1523,6 +1524,40 @@ describe('ScenarioDetail', () => {
       await user.click(screen.getByRole('button', { name: /Run Scenarios/i }));
       await waitFor(() => expect(operatorApi.runScenario).toHaveBeenCalledWith(
         expect.objectContaining({ workspace, rollbackEnabled: true, maxRetries: 0 }),
+      ));
+    });
+
+    it('restores the replayed run maxRetries instead of resetting to the default', async () => {
+      const user = userEvent.setup();
+      vi.mocked(operatorApi.runScenario).mockResolvedValue(mockCreateResponse);
+      vi.mocked(operatorApi.getActiveRuns).mockResolvedValue(mockActiveRuns);
+      renderWithContext({ scenarioFormValues: { NAMESPACE: 'default' }, rerunMaxRetries: 5 });
+      await user.click(screen.getByRole('button', { name: /Preview Configuration/i }));
+
+      // The wizard shows the original run's value, not the fresh-run default of 3.
+      expect(screen.getByRole('spinbutton', { name: /Maximum retries/i })).toHaveValue(5);
+
+      await user.click(screen.getByRole('button', { name: /Run Scenarios/i }));
+      await waitFor(() => expect(operatorApi.runScenario).toHaveBeenCalledWith(
+        expect.objectContaining({ maxRetries: 5 }),
+      ));
+    });
+
+    it('hydrates the replayed run maxRetries after replay details arrive', async () => {
+      const user = userEvent.setup();
+      vi.mocked(operatorApi.runScenario).mockResolvedValue(mockCreateResponse);
+      vi.mocked(operatorApi.getActiveRuns).mockResolvedValue(mockActiveRuns);
+      const view = renderWithContext({ phase: 'loading_scenario_detail', scenarioDetail: null });
+      view.rerender(
+        <AppContext.Provider value={{ state: { ...baseState, rerunMaxRetries: 5 }, dispatch: mockDispatch }}>
+          <ScenarioDetail scenarioName="pod-scenarios" registryConfig={null} />
+        </AppContext.Provider>,
+      );
+      await user.click(screen.getByRole('button', { name: /Preview Configuration/i }));
+      expect(screen.getByRole('spinbutton', { name: /Maximum retries/i })).toHaveValue(5);
+      await user.click(screen.getByRole('button', { name: /Run Scenarios/i }));
+      await waitFor(() => expect(operatorApi.runScenario).toHaveBeenCalledWith(
+        expect.objectContaining({ maxRetries: 5 }),
       ));
     });
 

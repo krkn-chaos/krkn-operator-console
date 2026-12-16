@@ -270,6 +270,58 @@ describe('AppContext reducer', () => {
       // start unset on replay.
       expect(capturedState.scenarioFormValues?.ALERTS_PATH).toBe('original-alerts-file');
     });
+
+    it('carries maxRetries from the rerun intent into the wizard state', () => {
+      renderWithProvider();
+
+      act(() => {
+        capturedDispatch({
+          type: 'RERUN_SCENARIO',
+          payload: {
+            scenario: { name: 'pod-scenarios', private: false },
+            clusters: [{ operatorName: 'operator', clusterName: 'cluster' }],
+            environment: {},
+            kubeconfigPath: '/tmp/kubeconfig',
+            maxRetries: 5,
+          },
+        });
+        capturedDispatch({
+          type: 'SCENARIO_DETAIL_SUCCESS',
+          payload: {
+            scenarioDetail: { name: 'pod-scenarios', title: 'Pod Scenarios', description: '', fields: [] },
+          },
+        });
+      });
+
+      // The wizard reads the replayed run's retry setting from here instead
+      // of falling back to the default of 3.
+      expect(capturedState.rerunMaxRetries).toBe(5);
+
+      // Leaving the rerun flow drops the restored value so the next fresh
+      // run falls back to the wizard default.
+      act(() => capturedDispatch({ type: 'CANCEL_WORKFLOW' }));
+      expect(capturedState.rerunMaxRetries).toBeUndefined();
+
+      // Older backends send no maxRetries: the wizard falls back to 3.
+      act(() => {
+        capturedDispatch({
+          type: 'RERUN_SCENARIO',
+          payload: {
+            scenario: { name: 'pod-scenarios', private: false },
+            clusters: [{ operatorName: 'operator', clusterName: 'cluster' }],
+            environment: {},
+            kubeconfigPath: '/tmp/kubeconfig',
+          },
+        });
+        capturedDispatch({
+          type: 'SCENARIO_DETAIL_SUCCESS',
+          payload: {
+            scenarioDetail: { name: 'pod-scenarios', title: 'Pod Scenarios', description: '', fields: [] },
+          },
+        });
+      });
+      expect(capturedState.rerunMaxRetries).toBeUndefined();
+    });
   });
 
   describe('SET_RUN_DETAILS_LOADING', () => {

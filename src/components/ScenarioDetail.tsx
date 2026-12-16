@@ -93,7 +93,7 @@ export function ScenarioDetail({ scenarioName, registryConfig }: ScenarioDetailP
     error: signatureVerificationError,
     isLoading: signatureVerificationLoading,
   } = useSignatureVerification();
-  const { scenarioDetail, scenarioFormValues, scenarioGlobals, globalFormValues, globalTouchedFields, startInPreview, isRerunFlow, rerunScenario, rerunKubeconfigPath, rerunCloudCredentialRef, rerunWorkspace, rerunRollbackEnabled, scenarios } = state;
+  const { scenarioDetail, scenarioFormValues, scenarioGlobals, globalFormValues, globalTouchedFields, startInPreview, isRerunFlow, rerunScenario, rerunKubeconfigPath, rerunCloudCredentialRef, rerunWorkspace, rerunRollbackEnabled, rerunMaxRetries, scenarios } = state;
   const selectedScenario = state.scenarios?.find((scenario) => scenario.name === scenarioName);
   const showSignatureOverrideWarning = signatureVerificationEnabled === false && selectedScenario?.signature_status !== 'signed';
   const [showPreview, setShowPreview] = useState(startInPreview);
@@ -121,7 +121,11 @@ export function ScenarioDetail({ scenarioName, registryConfig }: ScenarioDetailP
   const [customRunName, setCustomRunName] = useState('');
   const [showCancelConfirmation, setShowCancelConfirmation] = useState(false);
   const [digestCopyStatus, setDigestCopyStatus] = useState<'success' | 'error' | null>(null);
-  const [maxRetries, setMaxRetries] = useState(3);
+  // Default to 3 for fresh runs; a replay restores the original run's value.
+  const [maxRetries, setMaxRetries] = useState(rerunMaxRetries ?? 3);
+  useEffect(() => {
+    setMaxRetries(rerunMaxRetries ?? 3);
+  }, [rerunMaxRetries]);
   const [rerunSignatureStatus, setRerunSignatureStatus] = useState<SignatureStatus | null>(null);
   const [rerunSignatureLoading, setRerunSignatureLoading] = useState(false);
   const [rerunSignatureError, setRerunSignatureError] = useState<string | null>(null);

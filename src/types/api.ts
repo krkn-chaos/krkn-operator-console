@@ -149,6 +149,8 @@ export interface ScenarioReference {
 export interface RerunIntent {
   workspace?: WorkspaceSelection;
   rollbackEnabled?: boolean;
+  /** Maximum retries after the initial attempt, restored from the replayed run. */
+  maxRetries?: number;
   scenario: ScenarioReference;
   clusters: { operatorName: string; clusterName: string }[];
   environment: { [key: string]: string };
@@ -187,6 +189,8 @@ export interface JobConfigResponse {
   resiliencyScoreBaseline?: number;
   /** Managed files the original run mounted (present when the run used any). */
   fileReferences?: FileReference[];
+  /** Maximum retries the original run was configured with (replay payloads). */
+  maxRetries?: number;
 }
 
 export type SignatureStatus = 'signed' | 'unsigned' | 'untrusted' | 'unknown';
@@ -659,6 +663,8 @@ export interface AppState {
   rerunRollbackEnabled: boolean;
   rerunResiliencyScoreEnabled?: boolean;
   rerunResiliencyScoreBaseline?: number;
+  /** Maximum retries restored from the replayed run's configuration. */
+  rerunMaxRetries: number | undefined;
 
   // Error handling
   error: AppError | null;

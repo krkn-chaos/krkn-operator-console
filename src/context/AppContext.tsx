@@ -52,6 +52,7 @@ const initialState: AppState = {
   rerunRollbackEnabled: false,
   rerunResiliencyScoreEnabled: undefined,
   rerunResiliencyScoreBaseline: undefined,
+  rerunMaxRetries: undefined,
 
   // Error handling
   error: null,
@@ -167,6 +168,7 @@ function appReducer(state: AppState, action: AppAction): AppState {
         rerunRollbackEnabled: false,
         rerunResiliencyScoreEnabled: undefined,
         rerunResiliencyScoreBaseline: undefined,
+        rerunMaxRetries: undefined,
         error: null,
       };
 
@@ -419,6 +421,7 @@ function appReducer(state: AppState, action: AppAction): AppState {
         rerunRollbackEnabled: false,
         rerunResiliencyScoreEnabled: undefined,
         rerunResiliencyScoreBaseline: undefined,
+        rerunMaxRetries: undefined,
         error: null,
       };
 
@@ -431,8 +434,8 @@ function appReducer(state: AppState, action: AppAction): AppState {
 
       const newSelectedClusters = isSelected
         ? state.selectedClusters.filter(
-            c => !(c.operatorName === cluster.operatorName && c.clusterName === cluster.clusterName)
-          )
+          c => !(c.operatorName === cluster.operatorName && c.clusterName === cluster.clusterName)
+        )
         : [...state.selectedClusters, cluster];
 
       return {
@@ -597,6 +600,7 @@ function appReducer(state: AppState, action: AppAction): AppState {
         rerunRollbackEnabled: state.rerunIntent?.rollbackEnabled ?? false,
         rerunResiliencyScoreEnabled: state.rerunIntent?.resiliencyScoreEnabled,
         rerunResiliencyScoreBaseline: state.rerunIntent?.resiliencyScoreBaseline,
+        rerunMaxRetries: state.rerunIntent?.maxRetries,
         rerunIntent: null,
         error: null,
       };
@@ -667,6 +671,7 @@ function appReducer(state: AppState, action: AppAction): AppState {
         rerunRollbackEnabled: false,
         rerunResiliencyScoreEnabled: undefined,
         rerunResiliencyScoreBaseline: undefined,
+        rerunMaxRetries: undefined,
         error: null,
       };
 
@@ -785,6 +790,7 @@ function appReducer(state: AppState, action: AppAction): AppState {
               rerunRollbackEnabled: false,
               rerunResiliencyScoreEnabled: undefined,
               rerunResiliencyScoreBaseline: undefined,
+              rerunMaxRetries: undefined,
             };
           }
           // Normal flow — back to scenarios list
@@ -806,6 +812,7 @@ function appReducer(state: AppState, action: AppAction): AppState {
             rerunRollbackEnabled: false,
             rerunResiliencyScoreEnabled: undefined,
             rerunResiliencyScoreBaseline: undefined,
+            rerunMaxRetries: undefined,
           };
 
         default:

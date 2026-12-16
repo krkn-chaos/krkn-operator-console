@@ -82,6 +82,7 @@ describe('ScenariosList', () => {
     rerunCloudCredentialRef: null,
     rerunWorkspace: null,
     rerunRollbackEnabled: false,
+    rerunMaxRetries: undefined,
     notifications: [],
   };
 
