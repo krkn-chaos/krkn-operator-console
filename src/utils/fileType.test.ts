@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isValidFileType, normalizeFileType } from './fileType';
+import { displayedFileType, isValidFileType, normalizeFileType } from './fileType';
 
 describe('normalizeFileType', () => {
   it.each([
@@ -24,5 +24,24 @@ describe('isValidFileType', () => {
     { input: ' -_- ', expected: false, name: 'punctuation only' },
   ])('$name is $expected', ({ input, expected }) => {
     expect(isValidFileType(input)).toBe(expected);
+  });
+});
+
+describe('displayedFileType', () => {
+  it('prefers the user-entered type over the file purpose', () => {
+    expect(displayedFileType({ fileType: 'alerts', filePurpose: 'workflow-template' }))
+      .toEqual({ text: 'alerts', color: 'cyan' });
+  });
+
+  it('falls back to a purpose-derived type so workflow files show one everywhere', () => {
+    expect(displayedFileType({ filePurpose: 'workflow-template' }))
+      .toEqual({ text: 'workflow', color: 'purple' });
+    expect(displayedFileType({ filePurpose: 'resiliency-score' }))
+      .toEqual({ text: 'resiliency', color: 'green' });
+  });
+
+  it('returns undefined for untyped plain files', () => {
+    expect(displayedFileType({})).toBeUndefined();
+    expect(displayedFileType({ filePurpose: 'file' })).toBeUndefined();
   });
 });

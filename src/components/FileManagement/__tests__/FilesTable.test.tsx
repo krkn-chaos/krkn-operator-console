@@ -514,4 +514,48 @@ describe('FilesTable file types', () => {
     expect(screen.getByText('beta.yaml')).toBeInTheDocument();
     expect(screen.queryByText('alpha.yaml')).not.toBeInTheDocument();
   });
+
+  it('shows the purpose-derived "workflow" type for workflow files without a user type', () => {
+    render(
+      <FilesTable
+        {...defaultProps}
+        files={[
+          makeFile({
+            fileId: 'wf-1',
+            fileName: 'zone-outage.yaml',
+            availableToAll: true,
+            filePurpose: 'workflow-template',
+          }),
+        ]}
+        isAdmin={true}
+        userGroups={[]}
+      />,
+    );
+
+    // The workflow badge now lives in the File Type column, not next to the name.
+    expect(screen.getByText('workflow')).toBeInTheDocument();
+    expect(screen.getByText('—')).toBeInTheDocument();
+  });
+
+  it('prefers the user-entered type over the purpose-derived one', () => {
+    render(
+      <FilesTable
+        {...defaultProps}
+        files={[
+          makeFile({
+            fileId: 'wf-2',
+            fileName: 'typed-workflow.yaml',
+            availableToAll: true,
+            filePurpose: 'workflow-template',
+            fileType: 'chaos',
+          }),
+        ]}
+        isAdmin={true}
+        userGroups={[]}
+      />,
+    );
+
+    expect(screen.getByText('chaos')).toBeInTheDocument();
+    expect(screen.queryByText('workflow')).not.toBeInTheDocument();
+  });
 });

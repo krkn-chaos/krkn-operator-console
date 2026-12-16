@@ -14,7 +14,7 @@ import {
   Switch,
 } from '@patternfly/react-core';
 import { ExclamationCircleIcon } from '@patternfly/react-icons';
-import type { ScenarioField, ScenarioFormValues, StringField, EnumField } from '../types/api';
+import type { CategoryResponse, ScenarioField, ScenarioFormValues, StringField, EnumField } from '../types/api';
 import { getInjectedFieldPlaceholder, isSecretField } from '../utils/fieldUtils';
 import { ClusterAwareField } from './ClusterAwareField';
 import { ManagedFileField } from './ManagedFileField';
@@ -33,6 +33,8 @@ interface DynamicFormBuilderProps {
   onClusterOptionsOpen?: (variable: string) => void;
   /** Shared managed-file catalog so dropdowns and submission see one list. */
   sharedFiles?: SharedFileCatalog;
+  /** Shared category catalog so file selectors reuse the parent's request. */
+  categories?: CategoryResponse[];
   /**
    * Managed-file selections across all fields of the node (variable →
    * fileId + mountPath), used to block selecting a file another field
@@ -42,7 +44,7 @@ interface DynamicFormBuilderProps {
   fileSelections?: FileSelectionsByVariable;
 }
 
-export function DynamicFormBuilder({ fields, values, onChange, disabledFields: externalDisabledFields = [], clusterOptions, onClusterOptionsOpen, sharedFiles, fileSelections }: DynamicFormBuilderProps) {
+export function DynamicFormBuilder({ fields, values, onChange, disabledFields: externalDisabledFields = [], clusterOptions, onClusterOptionsOpen, sharedFiles, categories, fileSelections }: DynamicFormBuilderProps) {
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
   const initializedFieldsKey = useRef<string | null>(null);
   const validationTimeouts = useRef<{ [key: string]: number }>({});
@@ -394,6 +396,7 @@ export function DynamicFormBuilder({ fields, values, onChange, disabledFields: e
             onChange={handleChange}
             isDisabled={isFieldDisabled}
             sharedFiles={sharedFiles}
+            categories={categories}
             takenMounts={takenMountsForVariable(fileSelections, field.variable)}
           />
         );

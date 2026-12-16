@@ -15,6 +15,48 @@ import type { CategoryResponse } from '../types/api';
 
 interface CategoryStripeProps {
   categories: CategoryResponse[];
+  /**
+   * Whether the stripe is its own keyboard focus target. Defaults to true for
+   * table rows, where the stripe is the only category affordance and focus
+   * reveals its tooltip. Disable inside select options: keyboard users pick
+   * options with arrow keys there, so a focusable stripe would add a tab stop
+   * that can show a tooltip but never select the file.
+   */
+  isFocusable?: boolean;
+  /**
+   * Whether the stripe reveals its own tooltip on hover/focus. Defaults to
+   * true. Disable inside Popper-based containers such as Select menus: the
+   * built-in tooltip is position:fixed, which resolves against the transformed
+   * popper ancestor and is drawn in the wrong place. The hover expansion still
+   * runs (it enlarges the pointer target); wrap the stripe in a PatternFly
+   * Tooltip with CategoryTooltipContent to show the names instead.
+   */
+  showTooltip?: boolean;
+}
+
+/** Tooltip body listing categories with their color dots. */
+export function CategoryTooltipContent({ categories }: { categories: CategoryResponse[] }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+      <strong>Categories:</strong>
+      {categories.map((category) => (
+        <span key={category.name} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <span
+            aria-hidden="true"
+            style={{
+              width: '0.5rem',
+              height: '0.5rem',
+              borderRadius: '50%',
+              backgroundColor: category.color || '#6c757d',
+              display: 'inline-block',
+              flexShrink: 0,
+            }}
+          />
+          <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{category.name}</span>
+        </span>
+      ))}
+    </div>
+  );
 }
 
 // PatternFly's active sidebar marker uses BorderWidth--xl (4px by default).
@@ -46,7 +88,7 @@ function getCategoryStripeGradient(categories: CategoryResponse[]): string {
 }
 
 /** Renders equal-height category color segments at the left of a run row. */
-export function CategoryStripe({ categories }: CategoryStripeProps) {
+export function CategoryStripe({ categories, isFocusable = true, showTooltip = true }: CategoryStripeProps) {
   const [isHovered, setIsHovered] = useState(false);
   const [isTooltipVisible, setIsTooltipVisible] = useState(false);
   const [tooltipPosition, setTooltipPosition] = useState<TooltipPosition | null>(null);
@@ -114,9 +156,12 @@ export function CategoryStripe({ categories }: CategoryStripeProps) {
   }, []);
 
   const revealTooltip = useCallback(() => {
+    // Callers inside Popper containers disable the built-in tooltip (it would
+    // be mispositioned) and wrap the stripe in a PatternFly Tooltip instead.
+    if (!showTooltip) return;
     updateTooltipPosition();
     setIsTooltipVisible(true);
-  }, [updateTooltipPosition]);
+  }, [showTooltip, updateTooltipPosition]);
 
   const startHover = useCallback(() => {
     clearHideTimer();
@@ -178,7 +223,7 @@ export function CategoryStripe({ categories }: CategoryStripeProps) {
     <div
       ref={stripeRef}
       role="group"
-      tabIndex={0}
+      tabIndex={isFocusable ? 0 : undefined}
       aria-label={`Categories: ${categories.map((category) => category.name).join(', ')}`}
       aria-describedby={isTooltipVisible ? tooltipId : undefined}
       onMouseEnter={(event) => {
@@ -186,10 +231,10 @@ export function CategoryStripe({ categories }: CategoryStripeProps) {
         else startHover();
       }}
       onMouseLeave={finishHover}
-      onFocus={() => {
+      onFocus={isFocusable ? () => {
         startHover();
-      }}
-      onBlur={endFocus}
+      } : undefined}
+      onBlur={isFocusable ? endFocus : undefined}
       style={{
         position: 'absolute',
         left: 0,
@@ -250,25 +295,7 @@ export function CategoryStripe({ categories }: CategoryStripeProps) {
               : { left: 0, right: 'auto' }}
           />
           <div className="pf-v5-c-tooltip__content pf-m-text-align-left">
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-              <strong>Categories:</strong>
-              {categories.map((category) => (
-                <span key={category.name} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <span
-                    aria-hidden="true"
-                    style={{
-                      width: '0.5rem',
-                      height: '0.5rem',
-                      borderRadius: '50%',
-                      backgroundColor: category.color || '#6c757d',
-                      display: 'inline-block',
-                      flexShrink: 0,
-                    }}
-                  />
-                  <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{category.name}</span>
-                </span>
-              ))}
-            </div>
+            <CategoryTooltipContent categories={categories} />
           </div>
         </div>
       )}
