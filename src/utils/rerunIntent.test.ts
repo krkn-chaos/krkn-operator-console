@@ -77,4 +77,26 @@ describe('buildRerunIntent', () => {
 
     expect(buildRerunIntent(config, run).fileReferences).toBeUndefined();
   });
+
+  it('keeps the replayed run maxRetries instead of the wizard default', () => {
+    const config: JobConfigResponse = {
+      targetRequestId: 'target', targetClusters: { provider: ['cluster'] },
+      scenario: { name: 'pod-scenarios', private: false },
+      kubeconfigPath: '/home/krkn/.kube/config', environment: {}, maxRetries: 5,
+    };
+    const run = { scenarioName: 'pod-scenarios' } as ScenarioRunState;
+
+    expect(buildRerunIntent(config, run).maxRetries).toBe(5);
+  });
+
+  it('leaves maxRetries unset for payloads from older backends', () => {
+    const config: JobConfigResponse = {
+      targetRequestId: 'target', targetClusters: { provider: ['cluster'] },
+      scenario: { name: 'pod-scenarios', private: false },
+      kubeconfigPath: '/home/krkn/.kube/config', environment: {},
+    };
+    const run = { scenarioName: 'pod-scenarios' } as ScenarioRunState;
+
+    expect(buildRerunIntent(config, run).maxRetries).toBeUndefined();
+  });
 });
