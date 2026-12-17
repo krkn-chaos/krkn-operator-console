@@ -94,6 +94,40 @@ function conditionFromConfig(config: Record<string, unknown>, id: number): Trigg
   return { id, values };
 }
 
+/** Whether a saved value counts as configured (0 and false are valid values). */
+function isSetValue(value: unknown): boolean {
+  return value !== undefined && value !== null && value !== '';
+}
+
+/**
+ * Rebuild the editor's condition list from the flat environment variables the
+ * trigger image consumes.
+ *
+ * handleSave writes only flat variables because the trigger image does not
+ * consume TRIGGERS_CONDITIONS_JSON. Reopening therefore has no serialized
+ * condition list to read, and restoring a single "legacy" type (the previous
+ * behavior) silently dropped http/k8s/prometheus conditions — a later save
+ * then erased them from the workflow. Condition types are unique per node and
+ * every saved condition has its required fields set (handleSave enforces
+ * both), so the presence of a type's required fields identifies it
+ * unambiguously.
+ */
+function conditionsFromFlatValues(values: ScenarioFormValues): TriggerConditionForm[] {
+  const conditions: TriggerConditionForm[] = [];
+  for (const [type, configKeys] of Object.entries(CONDITION_CONFIG_KEYS)) {
+    const requiredFields = REQUIRED_CONDITION_FIELDS[type] ?? [];
+    if (requiredFields.length === 0) continue;
+    if (!requiredFields.every(field => isSetValue(values[field]))) continue;
+
+    const conditionValues: ScenarioFormValues = { [TRIGGER_TYPE_FIELD]: type };
+    for (const field of Object.keys(configKeys)) {
+      if (values[field] !== undefined) conditionValues[field] = values[field];
+    }
+    conditions.push({ id: conditions.length + 1, values: conditionValues });
+  }
+  return conditions;
+}
+
 export function TriggerNodeEditorModal({ isOpen, node, onClose, onSave }: Props) {
   const { validateNodeId } = useStudioContext();
   const [fields, setFields] = useState<ScenarioField[]>([]);
@@ -185,18 +219,16 @@ export function TriggerNodeEditorModal({ isOpen, node, onClose, onSave }: Props)
     }
 
     if (restoredConditions.length === 0) {
-      const legacyType = String(savedValues[TRIGGER_TYPE_FIELD] ?? 'command');
-      const legacyFields = CONDITION_CONFIG_KEYS[legacyType] ?? {};
-      const legacyValues: ScenarioFormValues = { [TRIGGER_TYPE_FIELD]: legacyType };
-      for (const field of Object.keys(legacyFields)) {
-        if (savedValues[field] !== undefined) legacyValues[field] = savedValues[field];
-      }
-      const requiredFields = REQUIRED_CONDITION_FIELDS[legacyType] ?? [];
-      const hasLegacyCondition = requiredFields.length > 0 &&
-        requiredFields.every(field => Boolean(legacyValues[field]));
-      restoredConditions = hasLegacyCondition
-        ? [{ id: 1, values: legacyValues }]
-        : [{ id: 1, values: { [TRIGGER_TYPE_FIELD]: 'command' } }];
+      // Saved workflows carry only the flat variables the trigger image
+      // consumes, so reconstruct every configured condition from them. This
+      // covers both the current save format and legacy layouts (which
+      // additionally stored TRIGGER_TYPE) and restores multi-condition nodes
+      // instead of just the command fallback.
+      restoredConditions = conditionsFromFlatValues(savedValues);
+    }
+
+    if (restoredConditions.length === 0) {
+      restoredConditions = [{ id: 1, values: { [TRIGGER_TYPE_FIELD]: 'command' } }];
     }
 
     setConditions(restoredConditions);
@@ -266,7 +298,10 @@ export function TriggerNodeEditorModal({ isOpen, node, onClose, onSave }: Props)
     }
 
     // The trigger image consumes these flat environment variables directly.
-    // It does not consume TRIGGERS_CONDITIONS_JSON.
+    // It does not consume TRIGGERS_CONDITIONS_JSON, so only flat values are
+    // stored. Reopening rebuilds the condition list from them (see
+    // conditionsFromFlatValues), which keeps saved workflows self-consistent
+    // with what actually runs.
     const scenarioFormValues: ScenarioFormValues = {
       ...sharedValues,
     };
