@@ -424,26 +424,14 @@ export function BackupRestoreCard() {
                     Backups are saved locally. Use the upload URL below to store a copy at a custom HTTPS destination.
                   </Alert>
                 ) : null}
-                <label htmlFor="backup-upload-url" style={{ display: 'block', margin: '0.75rem 0 0.5rem', fontWeight: 600 }}>
-                  Remote upload URL (optional)
-                </label>
-                <TextInput
-                  id="backup-upload-url"
-                  type="url"
-                  placeholder="https://storage.example.com/backup.tar.gz"
-                  value={backupUploadUrl}
-                  onChange={handleBackupUploadUrlChange}
-                  isDisabled={isDownloading || isUploading}
-                  style={{ maxWidth: '500px' }}
-                />
-                <small style={{ display: 'block', marginTop: '0.5rem' }}>
-                  HTTPS PUT; the destination host must be allowlisted by the administrator.
-                </small>
                 {remoteStorageInfo?.configured && (
                   <>
+                    <div style={{ marginTop: '0.75rem', marginBottom: '0.25rem', fontWeight: 600 }}>
+                      Operator-managed remote storage
+                    </div>
                     <Checkbox
                       id="prefer-local-backup"
-                      label="Download locally (ignore remote storage)"
+                      label="Download locally only (skip remote storage)"
                       isChecked={preferLocalBackup}
                       onChange={(_event, checked) => {
                         setPreferLocalBackup(checked);
@@ -452,7 +440,6 @@ export function BackupRestoreCard() {
                         }
                       }}
                       isDisabled={isDownloading || isUploading || Boolean(backupUploadUrl.trim())}
-                      style={{ marginTop: '0.75rem' }}
                     />
                     <Checkbox
                       id="allow-local-fallback"
@@ -466,6 +453,24 @@ export function BackupRestoreCard() {
                     </small>
                   </>
                 )}
+                <div style={{ marginTop: '1rem', fontWeight: 600 }}>
+                  Custom destination (advanced)
+                </div>
+                <label htmlFor="backup-upload-url" style={{ display: 'block', margin: '0.5rem 0 0.5rem' }}>
+                  Remote upload URL (optional)
+                </label>
+                <TextInput
+                  id="backup-upload-url"
+                  type="url"
+                  placeholder="https://storage.example.com/backup.tar.gz"
+                  value={backupUploadUrl}
+                  onChange={handleBackupUploadUrlChange}
+                  isDisabled={isDownloading || isUploading}
+                  style={{ maxWidth: '500px' }}
+                />
+                <small style={{ display: 'block', marginTop: '0.5rem' }}>
+                  HTTPS PUT; this overrides operator-managed storage and the destination host must be allowlisted by the administrator.
+                </small>
               </ExpandableSection>
             </FlexItem>
 

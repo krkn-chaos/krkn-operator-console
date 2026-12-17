@@ -54,6 +54,38 @@ describe('BackupRestoreCard', () => {
     expect(screen.getByText(/Backups include secrets/i)).toBeInTheDocument();
   });
 
+  it('should distinguish operator-managed and custom remote storage controls', async () => {
+    const localRender = render(<BackupRestoreCard />);
+    const localUser = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+    await localUser.click(screen.getByRole('button', { name: /Advanced: remote storage options/i }));
+    await waitFor(() => expect(screen.getByText('No remote storage configured')).toBeInTheDocument());
+    expect(screen.queryByText('Operator-managed remote storage')).not.toBeInTheDocument();
+    expect(screen.getByText('Custom destination (advanced)')).toBeInTheDocument();
+    expect(screen.getByLabelText('Remote upload URL (optional)')).toHaveAttribute('id', 'backup-upload-url');
+    expect(screen.getByText(/this overrides operator-managed storage/i)).toBeInTheDocument();
+
+    localRender.unmount();
+    vi.mocked(backupRestoreApi.getBackupStorage).mockResolvedValue({
+      configured: true,
+      type: 's3',
+      bucket: 'test-bucket',
+    });
+    render(<BackupRestoreCard />);
+    const configuredUser = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+    await configuredUser.click(screen.getByRole('button', { name: /Advanced: remote storage options/i }));
+    await waitFor(() => expect(screen.getByText('Operator-managed remote storage')).toBeInTheDocument());
+    expect(screen.getByText('Custom destination (advanced)')).toBeInTheDocument();
+    expect(screen.getByLabelText('Download locally only (skip remote storage)')).toBeEnabled();
+    expect(screen.getByLabelText('Download locally if remote storage fails (recommended)')).toBeEnabled();
+
+    const uploadInput = screen.getByLabelText('Remote upload URL (optional)');
+    await configuredUser.type(uploadInput, 'https://storage.example.test/backup.tar.gz');
+    expect(screen.getByLabelText('Download locally only (skip remote storage)')).toBeDisabled();
+    expect(screen.getByLabelText('Download locally if remote storage fails (recommended)')).toBeDisabled();
+  });
+
   describe('Backup Download', () => {
     it('should call downloadBackup on button click', async () => {
       vi.mocked(backupRestoreApi.downloadBackup).mockResolvedValue({ storage: 'local' });
@@ -512,7 +544,7 @@ describe('BackupRestoreCard', () => {
       await user.click(screen.getByRole('button', { name: /Advanced: remote storage options/i }));
       await user.type(screen.getByPlaceholderText('Passphrase'), 'test-passphrase');
       await user.type(screen.getByPlaceholderText('Confirm passphrase'), 'test-passphrase');
-      await user.click(screen.getByLabelText('Download locally (ignore remote storage)'));
+      await user.click(screen.getByLabelText('Download locally only (skip remote storage)'));
       await user.click(screen.getByRole('button', { name: /download encrypted backup/i }));
 
       await waitFor(() => {
