@@ -590,6 +590,55 @@ describe('JobsList - Run actions menu', () => {
     expect(runsList.querySelector('.jobs-list-summary-cell--primary')).not.toBeNull();
   });
 
+  it('allocates the same wider identity column in the header and both run types', () => {
+    setMockJobs([
+      makeGraphJobItem('workflow-run', 'Completed'),
+      makeScenarioJobItem('scenario-run', 'Succeeded'),
+    ]);
+
+    render(<JobsList {...defaultProps} />);
+
+    const rows = screen.getByRole('list', { name: 'Scenario runs list' })
+      .querySelectorAll('.pf-v5-c-data-list__item-content');
+    expect(rows).toHaveLength(3);
+    for (const row of rows) {
+      expect(row.querySelector('.jobs-list-summary-cell--primary')).toHaveClass('pf-m-flex-3');
+      expect(row.querySelector('.jobs-list-summary-cell--owner')).not.toHaveClass('pf-m-flex-2');
+    }
+  });
+
+  it('does not reserve space for a Krkn AI link on ordinary scenario runs', () => {
+    setMockJobs([makeScenarioJobItem('ordinary-run', 'Succeeded')]);
+
+    render(<JobsList {...defaultProps} />);
+
+    expect(screen.queryByRole('button', { name: /Open Krkn-AI run/ })).not.toBeInTheDocument();
+  });
+
+  it('shows the full workflow name on hover', async () => {
+    const user = userEvent.setup();
+    const name = 'workflow-with-a-long-descriptive-name';
+    setMockJobs([makeGraphJobItem(name, 'Completed')]);
+
+    render(<JobsList {...defaultProps} />);
+    await user.hover(screen.getByText(name));
+
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(name);
+  });
+
+  it('shows the full scenario name and run ID on hover', async () => {
+    const user = userEvent.setup();
+    const scenarioName = 'scenario-with-a-long-descriptive-name';
+    const runName = 'scenario-run-id';
+    setMockJobs([makeScenarioJobItem(runName, 'Succeeded', { scenarioName })]);
+
+    render(<JobsList {...defaultProps} />);
+    await user.hover(screen.getByLabelText(`Scenario ${scenarioName}; run ID ${runName}`));
+
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(scenarioName);
+    expect(screen.getByRole('tooltip')).toHaveTextContent(`Run ID: ${runName}`);
+  });
+
   it('shows Jobs before Run Name in standalone run rows', () => {
     setMockJobs([makeScenarioJobItem('ordered-run', 'Succeeded')]);
 
@@ -698,9 +747,8 @@ describe('JobsList - Run actions menu', () => {
 
     const rollbackName = screen.getByLabelText('Rollback workload-rollback; run ID rollback-attempt-2');
     const ordinaryName = screen.getByLabelText('Scenario workload-rollback; run ID ordinary-attempt');
-    expect(rollbackName.closest('.jobs-list-summary-cell--primary')).toHaveTextContent('Rollback:');
     expect(rollbackName.closest('.jobs-list-summary-cell--primary')?.querySelector('svg')).toBeInTheDocument();
-    expect(ordinaryName.closest('.jobs-list-summary-cell--primary')).toHaveTextContent('Scenario:');
+    expect(ordinaryName.closest('.jobs-list-summary-cell--primary')?.querySelector('[data-testid="rocket-icon"]')).toBeInTheDocument();
   });
 
   it('recognizes generated rollback runs in snapshots from an older operator', () => {
@@ -709,8 +757,7 @@ describe('JobsList - Run actions menu', () => {
 
     render(<JobsList {...defaultProps} />);
 
-    expect(screen.getByLabelText(`Rollback workload-rollback; run ID ${runName}`)
-      .closest('.jobs-list-summary-cell--primary')).toHaveTextContent('Rollback:');
+    expect(screen.getByLabelText(`Rollback workload-rollback; run ID ${runName}`)).toBeInTheDocument();
   });
 
   it('respects an explicit non-rollback marker even when the name resembles a rollback', () => {
@@ -719,8 +766,7 @@ describe('JobsList - Run actions menu', () => {
 
     render(<JobsList {...defaultProps} />);
 
-    expect(screen.getByLabelText(`Scenario workload-rollback; run ID ${runName}`)
-      .closest('.jobs-list-summary-cell--primary')).toHaveTextContent('Scenario:');
+    expect(screen.getByLabelText(`Scenario workload-rollback; run ID ${runName}`)).toBeInTheDocument();
   });
 
   it('keeps the run ID available from the scenario label without adding a second visible line', async () => {
