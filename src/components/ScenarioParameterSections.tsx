@@ -16,7 +16,7 @@ import type { SharedFileCatalog } from './ManagedFileField';
 import type { FileSelectionsByVariable } from '../utils/fieldUtils';
 import { DynamicFormBuilderWithTracking } from './DynamicFormBuilderWithTracking';
 import type { ClusterFieldOptionState } from '../utils/clusterParameterOptions';
-import type { ScenarioField, ScenarioFormValues, TouchedFields, ElasticsearchConfig, CloudCredential } from '../types/api';
+import type { CategoryResponse, ScenarioField, ScenarioFormValues, TouchedFields, ElasticsearchConfig, CloudCredential } from '../types/api';
 import { getCloudDisabledFields, filterFieldsByCloudType } from '../utils/cloudProviderUtils';
 
 interface ScenarioParameterSectionsProps {
@@ -52,6 +52,8 @@ interface ScenarioParameterSectionsProps {
   activeCloudType?: string;
   /** Shared managed-file catalog so dropdowns and submission see one list. */
   sharedFiles?: SharedFileCatalog;
+  /** Shared category catalog so file selectors reuse the parent's request. */
+  categories?: CategoryResponse[];
   /**
    * Managed-file selections across all fields of the node (variable →
    * fileId + mountPath), used to block selecting a file another field
@@ -90,6 +92,7 @@ export function ScenarioParameterSections({
   appliedCloudCredName,
   activeCloudType,
   sharedFiles,
+  categories,
   fileSelections,
 }: ScenarioParameterSectionsProps) {
   const cloudDisabledFields = getCloudDisabledFields(appliedCloudCredName);
@@ -177,6 +180,7 @@ export function ScenarioParameterSections({
                   clusterOptions={scenarioClusterOptions}
                   onClusterOptionsOpen={onScenarioClusterOptionsOpen}
                   sharedFiles={sharedFiles}
+                  categories={categories}
                   fileSelections={fileSelections}
                 />
               ) : (
@@ -252,6 +256,7 @@ export function ScenarioParameterSections({
                     clusterOptions={globalClusterOptions}
                     onClusterOptionsOpen={onGlobalClusterOptionsOpen}
                     sharedFiles={sharedFiles}
+                    categories={categories}
                     fileSelections={fileSelections}
                   />
                 </CardBody>

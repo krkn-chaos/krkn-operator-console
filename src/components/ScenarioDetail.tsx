@@ -1090,6 +1090,7 @@ export function ScenarioDetail({ scenarioName, registryConfig }: ScenarioDetailP
                   disabledFields={cloudDisabledFields}
                   clusterOptions={scenarioClusterOptions}
                   onClusterOptionsOpen={(variable) => { void loadClusterOptions(variable); }}
+                  categories={visibleCategories.categories}
                 />
               ) : (
                 <Alert variant="info" isInline isPlain title="No required parameters">
@@ -1159,6 +1160,7 @@ export function ScenarioDetail({ scenarioName, registryConfig }: ScenarioDetailP
             appliedCloudCredName={appliedCloudCredName}
             activeCloudType={effectiveCloudType}
             sharedFiles={sharedFiles}
+            categories={visibleCategories.categories}
           />
 
           {/* Preview Button */}

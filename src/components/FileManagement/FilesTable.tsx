@@ -26,6 +26,7 @@ import { TopologyIcon } from '@patternfly/react-icons';
 import type { CategoryResponse, FileInfo } from '../../types/api';
 import type { ComponentType } from 'react';
 import { usePagination } from '../../hooks/usePagination';
+import { displayedFileType } from '../../utils/fileType';
 import { CategoryStripe } from '../CategoryStripe';
 
 const FILES_PER_PAGE = 25;
@@ -77,10 +78,10 @@ function MultiFilter({ ariaLabel, label, options, selected, isOpen, onToggle, on
   );
 }
 
-const FILE_PURPOSE_CONFIG: Record<string, { icon: ComponentType<{ style?: React.CSSProperties }>; color: string; label: string }> = {
-  'file': { icon: FiFile, color: 'var(--pf-v5-global--palette--blue-300)', label: 'File' },
-  'workflow-template': { icon: TopologyIcon, color: 'var(--pf-v5-global--palette--purple-400)', label: 'Workflow' },
-  'resiliency-score': { icon: FiBarChart2, color: 'var(--pf-v5-global--palette--green-400)', label: 'Resiliency' },
+const FILE_PURPOSE_CONFIG: Record<string, { icon: ComponentType<{ style?: React.CSSProperties }>; color: string }> = {
+  'file': { icon: FiFile, color: 'var(--pf-v5-global--palette--blue-300)' },
+  'workflow-template': { icon: TopologyIcon, color: 'var(--pf-v5-global--palette--purple-400)' },
+  'resiliency-score': { icon: FiBarChart2, color: 'var(--pf-v5-global--palette--green-400)' },
 };
 
 /** Name shown to users; workflow templates display their workflow name. */
@@ -97,7 +98,9 @@ type SortDirection = 'asc' | 'desc';
  * type column reads the same whichever way it is toggled.
  */
 function sortFiles(files: FileInfo[], column: SortColumn, direction: SortDirection): FileInfo[] {
-  const valueOf = (file: FileInfo) => (column === 'type' ? file.fileType || '' : fileDisplayName(file));
+  const valueOf = (file: FileInfo) => (
+    column === 'type' ? displayedFileType(file)?.text || '' : fileDisplayName(file)
+  );
 
   return [...files].sort((a, b) => {
     const aValue = valueOf(a);
@@ -197,7 +200,7 @@ export function FilesTable({
         file.workflowName?.toLowerCase().includes(term) ||
         file.description?.toLowerCase().includes(term) ||
         categoriesForFile(file).some((category) => category.name.toLowerCase().includes(term)) ||
-        file.fileType?.toLowerCase().includes(term)
+        displayedFileType(file)?.text.toLowerCase().includes(term)
       );
       const matchesAccess = selectedAccess.length === 0 || (
         (file.availableToAll && selectedAccess.includes('public')) ||
@@ -340,6 +343,7 @@ export function FilesTable({
             const canModify = canModifyFile(file, userGroups, isAdmin);
             const disabledTooltip = `You don't have permission (file belongs to ${file.groups?.[0] || 'another group'})`;
             const fileCategories = categoriesForFile(file);
+            const typeLabel = displayedFileType(file);
 
             return (
               <Tr key={file.fileId}>
@@ -355,11 +359,6 @@ export function FilesTable({
                     }}>
                       {displayName}
                     </code>
-                    {purposeKey !== 'file' && (
-                      <Label isCompact color={purposeKey === 'workflow-template' ? 'purple' : 'green'}>
-                        {purposeCfg.label}
-                      </Label>
-                    )}
                   </div>
                 </Td>
                 <Td dataLabel="Description">
@@ -382,8 +381,8 @@ export function FilesTable({
                   )}
                 </Td>
                 <Td dataLabel="File Type">
-                  {file.fileType ? (
-                    <Label isCompact color="cyan">{file.fileType}</Label>
+                  {typeLabel ? (
+                    <Label isCompact color={typeLabel.color}>{typeLabel.text}</Label>
                   ) : (
                     <span style={{ color: 'var(--pf-v5-global--Color--200)' }}>—</span>
                   )}

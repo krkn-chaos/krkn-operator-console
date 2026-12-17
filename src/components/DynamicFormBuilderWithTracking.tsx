@@ -15,7 +15,7 @@ import {
   Title,
 } from '@patternfly/react-core';
 import { ExclamationCircleIcon } from '@patternfly/react-icons';
-import type { ScenarioField, ScenarioFormValues, TouchedFields, StringField, EnumField } from '../types/api';
+import type { CategoryResponse, ScenarioField, ScenarioFormValues, TouchedFields, StringField, EnumField } from '../types/api';
 import { getInjectedFieldPlaceholder, isSecretField } from '../utils/fieldUtils';
 import { ClusterAwareField } from './ClusterAwareField';
 import { ManagedFileField } from './ManagedFileField';
@@ -34,6 +34,8 @@ interface DynamicFormBuilderWithTrackingProps {
   onClusterOptionsOpen?: (variable: string) => void;
   /** Shared managed-file catalog so dropdowns and submission see one list. */
   sharedFiles?: SharedFileCatalog;
+  /** Shared category catalog so file selectors reuse the parent's request. */
+  categories?: CategoryResponse[];
   /**
    * Managed-file selections across all fields of the node (variable →
    * fileId + mountPath), used to block selecting a file another field
@@ -52,6 +54,7 @@ export function DynamicFormBuilderWithTracking({
   clusterOptions,
   onClusterOptionsOpen,
   sharedFiles,
+  categories,
   fileSelections,
 }: DynamicFormBuilderWithTrackingProps) {
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
@@ -428,6 +431,7 @@ export function DynamicFormBuilderWithTracking({
             onChange={handleChange}
             isDisabled={isFieldDisabled}
             sharedFiles={sharedFiles}
+            categories={categories}
             takenMounts={takenMountsForVariable(fileSelections, field.variable)}
           />
         );

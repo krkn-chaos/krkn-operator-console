@@ -166,4 +166,50 @@ describe('CategoryStripe', () => {
     expect(gradient).toContain('rgb(0, 102, 204) 66.6667%');
     expect(gradient).toContain('rgb(0, 102, 204) 100.0000%');
   });
+
+  it('is not a keyboard target when isFocusable is false', () => {
+    vi.useFakeTimers();
+    render(
+      <CategoryStripe
+        categories={[{ name: 'resilience', color: '#0066cc', availableToAll: true }]}
+        isFocusable={false}
+      />,
+    );
+
+    // No tab stop inside select options: keyboard users pick options with
+    // arrow keys, and a focusable stripe there could never select the file.
+    const stripe = screen.getByRole('group', { name: 'Categories: resilience' });
+    expect(stripe.getAttribute('tabindex')).toBeNull();
+
+    // Focusing anyway must not reveal the tooltip; only pointer hover keeps
+    // that affordance.
+    fireEvent.focus(stripe);
+    act(() => vi.advanceTimersByTime(230));
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+  });
+
+  it('keeps its built-in tooltip hidden when showTooltip is false', () => {
+    vi.useFakeTimers();
+    render(
+      <CategoryStripe
+        categories={[{ name: 'resilience', color: '#0066cc', availableToAll: true }]}
+        isFocusable={false}
+        showTooltip={false}
+      />,
+    );
+
+    const stripe = screen.getByRole('group', { name: 'Categories: resilience' });
+    fireEvent.mouseEnter(stripe);
+
+    // The hover expansion still enlarges the pointer target for the caller's
+    // own (PatternFly) tooltip...
+    const visualStripe = screen.getByTestId('category-stripe-visual');
+    expect(visualStripe.style.width).toBe('3.23mm');
+
+    // ...but the built-in fixed-position tooltip never reveals itself.
+    act(() => vi.advanceTimersByTime(230));
+    fireEvent.transitionEnd(visualStripe, { propertyName: 'width' });
+    act(() => vi.advanceTimersByTime(230));
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+  });
 });

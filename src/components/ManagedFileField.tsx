@@ -10,7 +10,7 @@
 
 import { Alert, FormGroup } from '@patternfly/react-core';
 import { ManagedFileSelect } from './ManagedFileSelect';
-import type { FileInfo, ScenarioField } from '../types/api';
+import type { CategoryResponse, FileInfo, ScenarioField } from '../types/api';
 
 /** A file catalog shared between the dropdown and the submitting parent. */
 export interface SharedFileCatalog {
@@ -27,6 +27,11 @@ interface ManagedFileFieldProps {
   /** Share the parent's catalog so selection and submission see one list. */
   sharedFiles?: SharedFileCatalog;
   /**
+   * Share the parent's category catalog so every file selector on a page
+   * reuses one request instead of fetching its own. Omit to self-fetch.
+   */
+  categories?: CategoryResponse[];
+  /**
    * Mount paths already taken by other fields, keyed by fileId, so a file
    * already mounted at a different path cannot be selected again (the graph
    * mounts one file at exactly one path). See ManagedFileSelect.takenMounts.
@@ -34,7 +39,7 @@ interface ManagedFileFieldProps {
   takenMounts?: { [fileId: string]: string };
 }
 
-export function ManagedFileField({ field, value, onChange, isDisabled, sharedFiles, takenMounts }: ManagedFileFieldProps) {
+export function ManagedFileField({ field, value, onChange, isDisabled, sharedFiles, categories, takenMounts }: ManagedFileFieldProps) {
   if (!field.mount_path) {
     return (
       <FormGroup key={field.variable} label={field.short_description} fieldId={field.variable}>
@@ -62,6 +67,7 @@ export function ManagedFileField({ field, value, onChange, isDisabled, sharedFil
       availableFiles={sharedFiles?.files}
       loading={sharedFiles?.loading}
       error={sharedFiles?.error}
+      categories={categories}
       takenMounts={takenMounts}
     />
   );

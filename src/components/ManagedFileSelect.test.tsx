@@ -2,13 +2,13 @@
  * ManagedFileSelect.test.tsx - Tests for the per-field managed-file dropdown
  */
 
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
 import { ManagedFileSelect } from './ManagedFileSelect';
 import { operatorApi } from '../services/operatorApi';
-import type { AvailableFilesResponse } from '../types/api';
+import type { AvailableFilesResponse, CategoriesListResponse } from '../types/api';
 
 vi.mock('../services/operatorApi');
 
@@ -19,6 +19,8 @@ const mockAvailableFiles: AvailableFilesResponse = {
       fileName: 'my-alerts.yaml',
       description: 'Custom alert profile',
       availableToAll: true,
+      fileType: 'alerts',
+      categories: ['production'],
     },
     {
       fileId: 'metrics-file',
@@ -26,7 +28,23 @@ const mockAvailableFiles: AvailableFilesResponse = {
       description: 'Custom metrics profile',
       availableToAll: true,
     },
+    {
+      fileId: 'workflow-file',
+      fileName: 'my-workflow.yaml',
+      workflowName: 'zone-outage',
+      description: 'Zone outage workflow',
+      availableToAll: true,
+      filePurpose: 'workflow-template',
+    },
   ],
+};
+
+const mockCategories: CategoriesListResponse = {
+  categories: [
+    { name: 'production', color: '#0088ce', availableToAll: true },
+    { name: 'canary', color: '#3f9c35', availableToAll: true },
+  ],
+  total: 2,
 };
 
 const renderSelect = (props: Partial<ComponentProps<typeof ManagedFileSelect>> = {}) =>
@@ -46,6 +64,7 @@ describe('ManagedFileSelect', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(operatorApi.getAvailableFiles).mockResolvedValue(mockAvailableFiles);
+    vi.mocked(operatorApi.getCategories).mockResolvedValue(mockCategories);
   });
 
   it('loads managed files and shows the default option', async () => {
@@ -137,6 +156,132 @@ describe('ManagedFileSelect', () => {
     renderSelect();
 
     expect(await screen.findByText('boom')).toBeInTheDocument();
+  });
+
+  describe('file type and category decoration', () => {
+    const openMenu = async () => {
+      const toggle = await screen.findByText('Use default (config/alerts.yaml)');
+      await userEvent.setup().click(toggle);
+    };
+
+    // The stripe only renders once the (self-fetched or provided) category
+    // catalog resolves, so wait for it instead of querying synchronously.
+    const findOptionStripe = async (optionText: string, ariaLabel: string) => {
+      const option = await screen.findByText(optionText);
+      const optionRoot = option.closest('[role="option"]');
+      await waitFor(() => {
+        expect(optionRoot?.querySelector(`[aria-label="${ariaLabel}"]`)).not.toBeNull();
+      });
+      return optionRoot as HTMLElement;
+    };
+
+    it('uses a provided category catalog instead of fetching its own', async () => {
+      renderSelect({
+        availableFiles: mockAvailableFiles.files,
+        loading: false,
+        error: null,
+        categories: mockCategories.categories,
+      });
+
+      await openMenu();
+
+      await findOptionStripe('my-alerts.yaml', 'Categories: production');
+      // The parent's catalog wins: no category request of our own.
+      expect(operatorApi.getCategories).not.toHaveBeenCalled();
+    });
+
+    it('shows the file type next to the file name, like the File Management table', async () => {
+      renderSelect({
+        availableFiles: mockAvailableFiles.files,
+        loading: false,
+        error: null,
+      });
+
+      await openMenu();
+
+      expect(await screen.findByText('alerts')).toBeInTheDocument();
+      // The untyped file renders no type label.
+      expect(screen.queryByText('metrics')).not.toBeInTheDocument();
+    });
+
+    it('shows the purpose-derived "workflow" type for workflow files without a user type', async () => {
+      renderSelect({
+        availableFiles: mockAvailableFiles.files,
+        loading: false,
+        error: null,
+      });
+
+      await openMenu();
+
+      expect(await screen.findByText('workflow')).toBeInTheDocument();
+    });
+
+    it('renders a category stripe on the left of a categorized file option', async () => {
+      renderSelect({
+        availableFiles: mockAvailableFiles.files,
+        loading: false,
+        error: null,
+      });
+
+      await openMenu();
+
+      const optionRoot = await findOptionStripe('my-alerts.yaml', 'Categories: production');
+      const stripe = optionRoot.querySelector('[aria-label="Categories: production"]');
+      // The stripe must not add a tab stop inside the option: keyboard users
+      // pick options with arrow keys and could not select from the stripe.
+      expect(stripe?.getAttribute('tabindex')).toBeNull();
+    });
+
+    it('drops category names without a visible definition, matching the runs/file lists', async () => {
+      renderSelect({
+        availableFiles: [
+          { ...mockAvailableFiles.files[0], categories: ['production', 'secret-category'] },
+        ],
+        loading: false,
+        error: null,
+      });
+
+      await openMenu();
+
+      const optionRoot = await findOptionStripe('my-alerts.yaml', 'Categories: production');
+      expect(optionRoot.querySelector('[aria-label*="secret-category"]')).toBeNull();
+    });
+
+    it('renders no stripe when the file has no categories', async () => {
+      renderSelect({
+        availableFiles: [mockAvailableFiles.files[1]],
+        loading: false,
+        error: null,
+      });
+
+      await openMenu();
+
+      const option = await screen.findByText('my-metrics.yaml');
+      expect(option.closest('[role="option"]')?.querySelector('[aria-label^="Categories:"]')).toBeNull();
+    });
+
+    it('shows the category names in a tooltip when hovering the option stripe', async () => {
+      const user = userEvent.setup();
+      renderSelect({
+        availableFiles: mockAvailableFiles.files,
+        loading: false,
+        error: null,
+      });
+
+      const toggle = await screen.findByText('Use default (config/alerts.yaml)');
+      await user.click(toggle);
+
+      const optionRoot = await findOptionStripe('my-alerts.yaml', 'Categories: production');
+      const stripe = optionRoot.querySelector('[aria-label="Categories: production"]');
+
+      fireEvent.mouseEnter(stripe as Element);
+      // PatternFly Tooltip portals to the body after its entry delay; the
+      // stripe's own fixed-position tooltip stays hidden inside the menu.
+      await waitFor(() => expect(screen.getByText('production')).toBeInTheDocument());
+      expect(screen.getByText('Categories:')).toBeInTheDocument();
+
+      fireEvent.mouseLeave(stripe as Element);
+    });
   });
 
   describe('cross-field mount conflicts', () => {

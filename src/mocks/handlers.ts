@@ -646,6 +646,7 @@ export const handlers = [
       fields: [
         { name: 'iterations', short_description: 'Number of iterations', description: 'Number of iterations to run', variable: 'ITERATIONS', type: 'number', required: false, default: '1' },
         { name: 'daemon_mode', short_description: 'Daemon mode', description: 'Run in daemon mode', variable: 'DAEMON_MODE', type: 'boolean', required: false, default: 'false' },
+        { name: 'alerts_path', short_description: 'Alerts rules file', description: 'Prometheus alert rules evaluated while scoring the run; defaults to the built-in profile', variable: 'ALERTS_PATH', type: 'file', required: false, default: 'config/alerts.yaml', mount_path: '/home/krkn/config/alerts.yaml' },
       ],
     });
   }),
