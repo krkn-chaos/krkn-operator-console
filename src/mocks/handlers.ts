@@ -1190,10 +1190,17 @@ export const handlers = [
   ),
   // ─── BACKUPS ───
 
+  http.get(`${BASE}/backup/storage`, () =>
+    HttpResponse.json({ configured: false }),
+  ),
+
   http.post(`${BASE}/backup`, () =>
-    HttpResponse.json({
-      jobId: 'backup-' + Date.now().toString(36),
-      message: 'Backup started successfully',
+    new HttpResponse(new TextEncoder().encode('mock-backup-archive'), {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/gzip',
+        'Content-Disposition': 'attachment; filename="krkn-backup-mock.tar.gz"',
+      },
     }),
   ),
   http.get(`${BASE}/backup/:jobId`, ({ params }) =>
@@ -1208,7 +1215,15 @@ export const handlers = [
   http.post(`${BASE}/restore`, () =>
     HttpResponse.json({
       jobId: 'restore-' + Date.now().toString(36),
+      status: 'in_progress',
       message: 'Restore started successfully',
+    }),
+  ),
+  http.post(`${BASE}/restore/url`, () =>
+    HttpResponse.json({
+      jobId: 'restore-url-' + Date.now().toString(36),
+      status: 'in_progress',
+      message: 'Remote restore started successfully',
     }),
   ),
   http.get(`${BASE}/backups`, () => {

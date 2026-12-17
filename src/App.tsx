@@ -645,8 +645,8 @@ function App() {
           </PageSection>
         )}
         {state.notifications.length > 0 && (
-          <div style={{ padding: '1rem 1rem 0 1rem' }}>
-            <AlertGroup>
+          <div>
+            <AlertGroup isToast isLiveRegion>
               {state.notifications.map((notification) => (
                 <Alert
                   key={notification.id}
