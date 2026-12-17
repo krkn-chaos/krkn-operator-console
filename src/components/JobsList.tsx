@@ -51,6 +51,7 @@ import {
   LockIcon,
   TopologyIcon,
 } from '@patternfly/react-icons';
+import { MdAutoAwesome } from 'react-icons/md';
 import { HiOutlineRocketLaunch } from 'react-icons/hi2';
 
 import { LogViewer } from './LogViewer';
@@ -994,10 +995,10 @@ export function JobsList({
                     <DataListCell key="status" width={1} className="jobs-list-summary-cell--status">
                       {renderSortableHeader('Status', 'status')}
                     </DataListCell>,
-                    <DataListCell key="primary" width={2} className="jobs-list-summary-cell--primary">
+                    <DataListCell key="primary" width={3} className="jobs-list-summary-cell--primary">
                       Scenario / Workflow
                     </DataListCell>,
-                    <DataListCell key="owner" width={2} className="jobs-list-summary-cell--owner">
+                    <DataListCell key="owner" width={1} className="jobs-list-summary-cell--owner">
                       {renderSortableHeader('User', 'owner')}
                     </DataListCell>,
                     <DataListCell key="jobs" width={2} className="jobs-list-summary-cell--jobs">
@@ -1047,31 +1048,33 @@ export function JobsList({
                               </Label>
                             </div>
                           </DataListCell>,
-                          <DataListCell key="workflow" width={2} className="jobs-list-summary-cell--primary">
+                          <DataListCell key="workflow" width={3} className="jobs-list-summary-cell--primary">
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                               <Tooltip content="Workflow">
                                 <span role="img" aria-label="Workflow" style={{ display: 'inline-flex', flexShrink: 0 }}>
                                   <TopologyIcon aria-hidden="true" />
                                 </span>
                               </Tooltip>
-                              <code
-                                className="jobs-list-run-primary-value"
-                                style={{
-                                  fontFamily: 'var(--pf-v5-global--FontFamily--monospace)',
-                                  fontSize: 'var(--pf-v5-global--FontSize--sm)',
-                                  backgroundColor: 'var(--pf-v5-global--BackgroundColor--200)',
-                                  padding: '0.125rem 0.5rem',
-                                  borderRadius: 'var(--pf-v5-global--BorderRadius--sm)',
-                                  display: 'inline-block',
-                                  border: '1px solid var(--pf-v5-global--BorderColor--100)',
-                                  whiteSpace: 'nowrap',
-                                }}
-                              >
-                                {item.graphRunName}
-                              </code>
+                              <Tooltip content={`Workflow: ${item.graphRunName}`}>
+                                <code
+                                  className="jobs-list-run-primary-value"
+                                  style={{
+                                    fontFamily: 'var(--pf-v5-global--FontFamily--monospace)',
+                                    fontSize: 'var(--pf-v5-global--FontSize--sm)',
+                                    backgroundColor: 'var(--pf-v5-global--BackgroundColor--200)',
+                                    padding: '0.125rem 0.5rem',
+                                    borderRadius: 'var(--pf-v5-global--BorderRadius--sm)',
+                                    display: 'inline-block',
+                                    border: '1px solid var(--pf-v5-global--BorderColor--100)',
+                                    whiteSpace: 'nowrap',
+                                  }}
+                                >
+                                  {item.graphRunName}
+                                </code>
+                              </Tooltip>
                             </div>
                           </DataListCell>,
-                          <DataListCell key="owner" width={2} className="jobs-list-summary-cell--owner">
+                          <DataListCell key="owner" width={1} className="jobs-list-summary-cell--owner">
                             <div>
                               <Tooltip content={item.ownerUserId || 'Unknown'}>
                                 <code
@@ -1229,18 +1232,26 @@ export function JobsList({
                             </div>
                           </div>
                         </DataListCell>,
-                        <DataListCell key="scenario" width={2} className="jobs-list-summary-cell--primary">
+                        <DataListCell key="scenario" width={3} className="jobs-list-summary-cell--primary">
                           <div>
-                            <div style={{ marginBottom: '0.25rem' }}>
-                              <strong>
-                                {isRollback
-                                  ? <HistoryIcon aria-hidden="true" style={{ marginRight: '0.25rem' }} />
-                                  : <HiOutlineRocketLaunch style={{ marginRight: '0.25rem' }} />}
-                                {isRollback ? 'Rollback:' : 'Scenario:'}
-                              </strong>
-                            </div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                              <Tooltip content={`Run ID: ${scenarioRunName}`}>
+                              {aiOrigins[run.scenarioRunName] && onOpenKrknAIRun && (
+                                <Tooltip content={`Triggered by Krkn-AI run ${aiOrigins[run.scenarioRunName]}`}>
+                                  <Button
+                                    variant="link"
+                                    isInline
+                                    icon={<MdAutoAwesome />}
+                                    aria-label={`Open Krkn-AI run ${aiOrigins[run.scenarioRunName]} for scenario ${run.scenarioRunName}`}
+                                    onClick={() => onOpenKrknAIRun(aiOrigins[run.scenarioRunName])}
+                                  />
+                                </Tooltip>
+                              )}
+                              <Tooltip content={isRollback ? 'Rollback' : 'Scenario'}>
+                                <span role="img" aria-label={isRollback ? 'Rollback' : 'Scenario'} style={{ display: 'inline-flex', flexShrink: 0 }}>
+                                  {isRollback ? <HistoryIcon aria-hidden="true" /> : <HiOutlineRocketLaunch />}
+                                </span>
+                              </Tooltip>
+                              <Tooltip content={`${isRollback ? 'Rollback' : 'Scenario'}: ${run.scenarioName ?? scenarioRunName}; Run ID: ${scenarioRunName}`}>
                                 <code
                                   className="jobs-list-run-primary-value"
                                   aria-label={`${isRollback ? 'Rollback' : 'Scenario'} ${run.scenarioName}; run ID ${scenarioRunName}`}
@@ -1276,22 +1287,9 @@ export function JobsList({
                                 </div>
                               </Tooltip>
                             )}
-                            {aiOrigins[run.scenarioRunName] && onOpenKrknAIRun && (
-                              <Tooltip content={`Triggered by Krkn-AI run ${aiOrigins[run.scenarioRunName]}`}>
-                                <Button
-                                  variant="link"
-                                  isInline
-                                  icon={<TopologyIcon />}
-                                  aria-label={`Open Krkn-AI run ${aiOrigins[run.scenarioRunName]} for scenario ${run.scenarioRunName}`}
-                                  onClick={() => onOpenKrknAIRun(aiOrigins[run.scenarioRunName])}
-                                >
-                                  Krkn-AI · {aiOrigins[run.scenarioRunName]}
-                                </Button>
-                              </Tooltip>
-                            )}
                           </div>
                         </DataListCell>,
-                        <DataListCell key="owner" width={2} className="jobs-list-summary-cell--owner">
+                        <DataListCell key="owner" width={1} className="jobs-list-summary-cell--owner">
                           <div>
                             <Tooltip content={run.ownerUserId || 'Unknown'}>
                               <code

@@ -138,7 +138,7 @@
 }
 
 .jobs-list-runs.pf-m-grid-none .pf-v5-c-data-list__item-content > .jobs-list-summary-cell--primary {
-  flex: 0 0 clamp(10rem, 11%, 14rem);
+  flex: 0 1 18rem;
   min-width: 0;
 }
 
@@ -221,6 +221,7 @@
 
 .jobs-list-run-primary-value {
   display: inline-block;
+  min-width: 0;
   white-space: nowrap;
 }
 
