@@ -46,7 +46,7 @@ describe('ResiliencyScoreModal', () => {
       );
 
       expect(screen.getByText('Configure Resiliency Score')).toBeInTheDocument();
-      expect(screen.getByText(/Configure baseline score and alerts file/i)).toBeInTheDocument();
+      expect(screen.getByText(/select the alerts file/i)).toBeInTheDocument();
     });
 
     it('should not render modal when isOpen is false', () => {
@@ -159,9 +159,8 @@ describe('ResiliencyScoreModal', () => {
     });
   });
 
-  describe('Mount Path Validation', () => {
-    it('should show error when mount path is empty', async () => {
-      const user = userEvent.setup();
+  describe('Automatic Mount Path', () => {
+    it('should not offer an editable mount path', () => {
       render(
         <ResiliencyScoreModal
           isOpen={true}
@@ -171,21 +170,11 @@ describe('ResiliencyScoreModal', () => {
         />
       );
 
-      const baselineInput = screen.getByPlaceholderText('e.g., 100.0');
-      await user.type(baselineInput, '100');
-
-      const mountPathInput = screen.getByPlaceholderText('/etc/krkn/alerts.yaml');
-      await user.clear(mountPathInput);
-
-      const confirmButton = screen.getByRole('button', { name: /confirm/i });
-      await user.click(confirmButton);
-
-      expect(await screen.findByText('Mount path is required')).toBeInTheDocument();
-      expect(mockOnConfirm).not.toHaveBeenCalled();
+      expect(screen.queryByLabelText('Mount path')).not.toBeInTheDocument();
+      expect(screen.queryByPlaceholderText('/etc/krkn/alerts.yaml')).not.toBeInTheDocument();
     });
 
-    it('should show error when mount path is not absolute', async () => {
-      const user = userEvent.setup();
+    it('should tell the user the file mounts at the scenario ALERTS_PATH location', () => {
       render(
         <ResiliencyScoreModal
           isOpen={true}
@@ -195,21 +184,10 @@ describe('ResiliencyScoreModal', () => {
         />
       );
 
-      const baselineInput = screen.getByPlaceholderText('e.g., 100.0');
-      await user.type(baselineInput, '100');
-
-      const mountPathInput = screen.getByPlaceholderText('/etc/krkn/alerts.yaml');
-      await user.clear(mountPathInput);
-      await user.type(mountPathInput, 'relative/path');
-
-      const confirmButton = screen.getByRole('button', { name: /confirm/i });
-      await user.click(confirmButton);
-
-      expect(await screen.findByText('Must be an absolute path (start with /)')).toBeInTheDocument();
-      expect(mockOnConfirm).not.toHaveBeenCalled();
+      expect(screen.getByText('ALERTS_PATH')).toBeInTheDocument();
     });
 
-    it('should accept valid absolute mount path', async () => {
+    it('should not send a mount path; the run resolves it from ALERTS_PATH', async () => {
       const user = userEvent.setup();
       render(
         <ResiliencyScoreModal
@@ -219,13 +197,22 @@ describe('ResiliencyScoreModal', () => {
           onConfirm={mockOnConfirm}
         />
       );
-
-      const mountPathInput = screen.getByPlaceholderText('/etc/krkn/alerts.yaml');
-      await user.clear(mountPathInput);
-      await user.type(mountPathInput, '/custom/path/metrics.yaml');
 
       await waitFor(() => {
-        expect(screen.queryByText('Must be an absolute path (start with /)')).not.toBeInTheDocument();
+        expect(operatorApi.getAvailableFiles).toHaveBeenCalled();
+      });
+
+      const baselineInput = screen.getByPlaceholderText('e.g., 100.0');
+      await user.type(baselineInput, '100');
+
+      await user.click(screen.getByText('Select a file'));
+      await user.click(await screen.findByText('metrics-baseline.yaml'));
+
+      await user.click(screen.getByRole('button', { name: /confirm/i }));
+
+      expect(mockOnConfirm).toHaveBeenCalledWith({
+        baseline: 100,
+        fileId: 'file-1',
       });
     });
   });
@@ -342,7 +329,6 @@ describe('ResiliencyScoreModal', () => {
 
       expect(mockOnConfirm).toHaveBeenCalledWith({
         baseline: 100,
-        mountPath: '/etc/krkn/alerts.yaml',
         fileId: 'file-1',
       });
     });
@@ -372,7 +358,6 @@ describe('ResiliencyScoreModal', () => {
 
       expect(mockOnConfirm).toHaveBeenCalledWith({
         baseline: 100,
-        mountPath: '/etc/krkn/alerts.yaml',
       });
     });
   });
@@ -419,7 +404,6 @@ describe('ResiliencyScoreModal', () => {
 
       expect(mockOnConfirm).toHaveBeenCalledWith({
         baseline: 100,
-        mountPath: '/etc/krkn/alerts.yaml',
         perNodeFiles: {
           'node-1': 'file-1',
           'node-2': 'file-2',

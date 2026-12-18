@@ -1,10 +1,11 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RunWorkflowModal } from './RunWorkflowModal';
+import { resolveAlertsMountPath } from '../../utils/resiliencyAlertsMountPath';
 import { useStudioContext } from './StudioContext';
 import { useNotifications } from '../../hooks';
-import { graphRunsApi } from '../../services';
+import { graphRunsApi, operatorApi } from '../../services';
 import type { StudioNode } from '../../types/api';
 
 const signatureState = vi.hoisted(() => ({
@@ -20,7 +21,11 @@ vi.mock('../../hooks/useSignatureVerification', () => ({
 }));
 vi.mock('../../services', () => ({
   graphRunsApi: { createGraphRun: vi.fn() },
-  operatorApi: { deleteTargetRequest: vi.fn() },
+  operatorApi: {
+    deleteTargetRequest: vi.fn(),
+    getScenarioDetail: vi.fn(),
+    getScenarioGlobals: vi.fn(),
+  },
 }));
 vi.mock('./studioAutosave', () => ({ clearAutosave: vi.fn() }));
 vi.mock('../ClusterMultiSelector', () => ({
@@ -258,5 +263,209 @@ describe('RunWorkflowModal retry configuration', () => {
     rerender(<RunWorkflowModal isOpen={false} onClose={onClose} onSuccess={onSuccess} targetFetchState={{ status: 'ready', uuid: 'target-1', clusters: {} }} />);
     rerender(<RunWorkflowModal isOpen onClose={onClose} onSuccess={onSuccess} targetFetchState={{ status: 'ready', uuid: 'target-1', clusters: { operator: [{ 'cluster-name': 'cluster-1', 'cluster-api-url': 'https://cluster' }] } }} />);
     expect(screen.getByRole('spinbutton', { name: /Maximum retries/i })).toHaveValue(3);
+  });
+});
+
+describe('RunWorkflowModal resiliency alerts mount path', () => {
+  const configuredNode = (nodeId: string, scenarioName: string): StudioNode => ({
+    nodeId,
+    status: 'configured',
+    position: { x: 0, y: 0 },
+    config: {
+      registryType: 'public',
+      registryConfig: {},
+      scenarioName,
+      scenarioImage: `quay.io/example:${scenarioName}`,
+      signature_status: 'signed',
+      scenarioFormValues: {},
+    },
+  });
+
+  const alertsField = (mountPath: string) => ({
+    name: 'alerts-path',
+    variable: 'ALERTS_PATH',
+    short_description: 'Alerts path',
+    description: 'Alerts profile',
+    type: 'file',
+    default: 'config/alerts.yaml',
+    mount_path: mountPath,
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    signatureState.enabled = true;
+    signatureState.error = null;
+    signatureState.isLoading = false;
+    vi.mocked(operatorApi.getScenarioDetail).mockReset();
+    vi.mocked(operatorApi.getScenarioGlobals).mockReset();
+  });
+
+  it('reads the ALERTS_PATH mount path from the scenario schema', async () => {
+    vi.mocked(operatorApi.getScenarioDetail).mockResolvedValue({ fields: [alertsField('/home/krkn/alerts.yaml')] } as never);
+    vi.mocked(operatorApi.getScenarioGlobals).mockResolvedValue({ fields: [] } as never);
+
+    await expect(resolveAlertsMountPath([configuredNode('node-1', 'pod-scenarios')]))
+      .resolves.toEqual({ mountPath: '/home/krkn/alerts.yaml' });
+  });
+
+  it('reads ALERTS_PATH from the scenario globals as well', async () => {
+    vi.mocked(operatorApi.getScenarioDetail).mockResolvedValue({ fields: [] } as never);
+    vi.mocked(operatorApi.getScenarioGlobals).mockResolvedValue({ fields: [alertsField('/home/krkn/global-alerts.yaml')] } as never);
+
+    await expect(resolveAlertsMountPath([configuredNode('node-1', 'pod-scenarios')]))
+      .resolves.toEqual({ mountPath: '/home/krkn/global-alerts.yaml' });
+  });
+
+  it('rejects when no scenario declares an ALERTS_PATH mount path', async () => {
+    vi.mocked(operatorApi.getScenarioDetail).mockResolvedValue({ fields: [] } as never);
+    vi.mocked(operatorApi.getScenarioGlobals).mockResolvedValue({ fields: [] } as never);
+
+    const resolution = await resolveAlertsMountPath([configuredNode('node-1', 'pod-scenarios')]);
+    expect(resolution).toHaveProperty('error');
+    expect('error' in resolution && resolution.error).toMatch(/do not define an ALERTS_PATH mount path/);
+  });
+
+  it('rejects when scenarios disagree on the alerts mount path', async () => {
+    vi.mocked(operatorApi.getScenarioDetail)
+      .mockResolvedValueOnce({ fields: [alertsField('/home/krkn/alerts.yaml')] } as never)
+      .mockResolvedValueOnce({ fields: [alertsField('/opt/alerts.yaml')] } as never);
+    vi.mocked(operatorApi.getScenarioGlobals).mockResolvedValue({ fields: [] } as never);
+
+    const resolution = await resolveAlertsMountPath([
+      configuredNode('node-1', 'pod-scenarios'),
+      configuredNode('node-2', 'network-scenarios'),
+    ]);
+    expect('error' in resolution && resolution.error).toMatch(/different paths/);
+  });
+
+  it('mounts the resiliency file and header at the schema path', async () => {
+    const user = userEvent.setup();
+    vi.mocked(useStudioContext).mockReturnValue({
+      workflow: {
+        nodes: [configuredNode('node-1', 'pod-scenarios')],
+        edges: [],
+        nextNodeNumber: 2,
+        resiliencyScoreConfig: { baseline: 80, fileId: 'alerts-file' },
+      },
+      exportWorkflow: vi.fn(() => ({
+        graph: { 'node-1': { scenario: { name: 'pod-scenarios', private: false } } },
+        metadata: {},
+      })),
+    } as unknown as ReturnType<typeof useStudioContext>);
+    const showError = vi.fn();
+    vi.mocked(useNotifications).mockReturnValue({ showSuccess: vi.fn(), showError } as unknown as ReturnType<typeof useNotifications>);
+    vi.mocked(graphRunsApi.createGraphRun).mockResolvedValue({ name: 'graph-run-1' } as never);
+    vi.mocked(operatorApi.getScenarioDetail).mockResolvedValue({ fields: [alertsField('/home/krkn/alerts.yaml')] } as never);
+    vi.mocked(operatorApi.getScenarioGlobals).mockResolvedValue({ fields: [] } as never);
+
+    render(
+      <RunWorkflowModal
+        isOpen
+        onClose={vi.fn()}
+        onSuccess={vi.fn()}
+        targetFetchState={{ status: 'ready', uuid: 'target-1', clusters: { operator: [{ 'cluster-name': 'cluster-1', 'cluster-api-url': 'https://cluster' }] } }}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Select cluster' }));
+    await user.click(screen.getByRole('button', { name: /Run Workflow on 1 cluster/i }));
+
+    await waitFor(() => expect(graphRunsApi.createGraphRun).toHaveBeenCalledWith(
+      expect.objectContaining({
+        graph: {
+          'node-1': expect.objectContaining({
+            volumes: { 'alerts-file': '/home/krkn/alerts.yaml' },
+          }),
+        },
+      }),
+      expect.objectContaining({
+        'X-Resiliency-Score': 'true',
+        'X-Resiliency-Mount-Path': '/home/krkn/alerts.yaml',
+      }),
+    ));
+    expect(showError).not.toHaveBeenCalled();
+  });
+
+  it('blocks the run when the alerts mount path cannot be resolved', async () => {
+    const user = userEvent.setup();
+    vi.mocked(useStudioContext).mockReturnValue({
+      workflow: {
+        nodes: [configuredNode('node-1', 'pod-scenarios')],
+        edges: [],
+        nextNodeNumber: 2,
+        resiliencyScoreConfig: { baseline: 80 },
+      },
+      exportWorkflow: vi.fn(() => ({
+        graph: { 'node-1': { scenario: { name: 'pod-scenarios', private: false } } },
+        metadata: {},
+      })),
+    } as unknown as ReturnType<typeof useStudioContext>);
+    const showError = vi.fn();
+    vi.mocked(useNotifications).mockReturnValue({ showSuccess: vi.fn(), showError } as unknown as ReturnType<typeof useNotifications>);
+    vi.mocked(operatorApi.getScenarioDetail).mockResolvedValue({ fields: [] } as never);
+    vi.mocked(operatorApi.getScenarioGlobals).mockResolvedValue({ fields: [] } as never);
+
+    render(
+      <RunWorkflowModal
+        isOpen
+        onClose={vi.fn()}
+        onSuccess={vi.fn()}
+        targetFetchState={{ status: 'ready', uuid: 'target-1', clusters: { operator: [{ 'cluster-name': 'cluster-1', 'cluster-api-url': 'https://cluster' }] } }}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Select cluster' }));
+    await user.click(screen.getByRole('button', { name: /Run Workflow on 1 cluster/i }));
+
+    await waitFor(() => expect(showError).toHaveBeenCalledWith(
+      'Cannot run workflow',
+      expect.stringMatching(/do not define an ALERTS_PATH mount path/),
+    ));
+    expect(graphRunsApi.createGraphRun).not.toHaveBeenCalled();
+  });
+
+  it('ignores a second Run click while the alerts path is still resolving', async () => {
+    const user = userEvent.setup();
+    let resolveDetail: ((value: unknown) => void) | undefined;
+    vi.mocked(operatorApi.getScenarioDetail).mockImplementation(
+      () => new Promise((resolve) => { resolveDetail = resolve; }) as never,
+    );
+    vi.mocked(operatorApi.getScenarioGlobals).mockResolvedValue({ fields: [] } as never);
+    vi.mocked(graphRunsApi.createGraphRun).mockResolvedValue({ name: 'graph-run-1' } as never);
+    vi.mocked(useStudioContext).mockReturnValue({
+      workflow: {
+        nodes: [configuredNode('node-1', 'pod-scenarios')],
+        edges: [],
+        nextNodeNumber: 2,
+        resiliencyScoreConfig: { baseline: 80, fileId: 'alerts-file' },
+      },
+      exportWorkflow: vi.fn(() => ({
+        graph: { 'node-1': { scenario: { name: 'pod-scenarios', private: false } } },
+        metadata: {},
+      })),
+    } as unknown as ReturnType<typeof useStudioContext>);
+    vi.mocked(useNotifications).mockReturnValue({ showSuccess: vi.fn(), showError: vi.fn() } as unknown as ReturnType<typeof useNotifications>);
+
+    render(
+      <RunWorkflowModal
+        isOpen
+        onClose={vi.fn()}
+        onSuccess={vi.fn()}
+        targetFetchState={{ status: 'ready', uuid: 'target-1', clusters: { operator: [{ 'cluster-name': 'cluster-1', 'cluster-api-url': 'https://cluster' }] } }}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Select cluster' }));
+    const runButton = screen.getByRole('button', { name: /Run Workflow on 1 cluster/i });
+    // Both clicks land before the first submission resolves its alerts path.
+    fireEvent.click(runButton);
+    fireEvent.click(runButton);
+
+    // A concurrent submission would issue a second scenario lookup.
+    await waitFor(() => expect(operatorApi.getScenarioDetail).toHaveBeenCalledTimes(1));
+
+    resolveDetail?.({ fields: [alertsField('/home/krkn/alerts.yaml')] });
+
+    await waitFor(() => expect(graphRunsApi.createGraphRun).toHaveBeenCalledTimes(1));
   });
 });

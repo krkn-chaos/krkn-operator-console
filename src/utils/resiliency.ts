@@ -2,6 +2,16 @@ import type { ClusterResiliencyScore, GraphClusterScore } from '../types/api';
 import type { ResiliencyScoreResponse } from '../types/api';
 
 /**
+ * Historical fallback for the resiliency alerts mount path.
+ *
+ * New graph runs resolve the path from the scenario's ALERTS_PATH file field
+ * (see utils/resiliencyAlertsMountPath). This constant is only used
+ * when displaying or replaying a run saved before that path was recorded on
+ * the graph-run spec.
+ */
+export const DEFAULT_RESILIENCY_MOUNT_PATH = '/etc/krkn/alerts.yaml';
+
+/**
  * 5-level color gradient based on score/baseline ratio.
  * Shared across all resiliency score displays for consistency.
  */

@@ -1156,8 +1156,12 @@ export interface CreateGraphRunRequest {
 export interface ResiliencyScoreConfig {
   /** Baseline score value (float, >= 0) */
   baseline: number;
-  /** Mount path for alerts file in container (default: /etc/krkn/alerts.yaml) */
-  mountPath: string;
+  /**
+   * Container path the alerts file was mounted at. New runs resolve it at
+   * submit time from the scenario's ALERTS_PATH field; it is only populated
+   * when replaying a run saved with a recorded path.
+   */
+  mountPath?: string;
   /** Single file ID for all nodes (when using 'same file' mode) */
   fileId?: string;
   /** Per-node file mapping (when using 'per-node' mode) */
