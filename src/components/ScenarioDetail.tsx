@@ -26,6 +26,7 @@ import { WorkspaceSelector } from './WorkspaceSelector';
 import { workspacesApi } from '../services/workspacesApi';
 import type { SharedFileCatalog } from './ManagedFileField';
 import { ScenarioParameterSections } from './ScenarioParameterSections';
+import { LoadingScreen } from './LoadingScreen';
 import { operatorApi } from '../services/operatorApi';
 import { elasticsearchApi } from '../services/elasticsearchApi';
 import { cloudCredentialsApi } from '../services/cloudCredentialsApi';
@@ -64,6 +65,7 @@ const readFileAsBase64 = (file: File): Promise<string> =>
 interface ScenarioDetailProps {
   scenarioName: string;
   registryConfig: ScenariosRequest | null;
+  onCancelReplayLoading?: () => void;
 }
 
 /**
@@ -86,7 +88,7 @@ interface ScenarioDetailProps {
  * });
  * return <ScenarioDetail scenarioName="pod-scenarios" registryConfig={null} />;
  */
-export function ScenarioDetail({ scenarioName, registryConfig }: ScenarioDetailProps) {
+export function ScenarioDetail({ scenarioName, registryConfig, onCancelReplayLoading }: ScenarioDetailProps) {
   const { state, dispatch } = useAppContext();
   const {
     enabled: signatureVerificationEnabled,
@@ -258,6 +260,7 @@ export function ScenarioDetail({ scenarioName, registryConfig }: ScenarioDetailP
   }, [cloudCredentials, cloudCredentialsLoaded, rerunCloudCredentialRef]);
 
   useEffect(() => {
+    let active = true;
     const fetchScenarioDetail = async () => {
       dispatch({ type: 'SCENARIO_DETAIL_LOADING' });
 
@@ -266,11 +269,13 @@ export function ScenarioDetail({ scenarioName, registryConfig }: ScenarioDetailP
           scenarioName,
           registryConfig || {}
         );
+        if (!active) return;
         dispatch({
           type: 'SCENARIO_DETAIL_SUCCESS',
           payload: { scenarioDetail: detail }
         });
       } catch (error) {
+        if (!active) return;
         dispatch({
           type: 'SCENARIO_DETAIL_ERROR',
           payload: {
@@ -282,6 +287,7 @@ export function ScenarioDetail({ scenarioName, registryConfig }: ScenarioDetailP
     };
 
     fetchScenarioDetail();
+    return () => { active = false; };
   }, [scenarioName, registryConfig, dispatch]);
 
   useEffect(() => {
@@ -989,6 +995,9 @@ export function ScenarioDetail({ scenarioName, registryConfig }: ScenarioDetailP
   );
 
   if (!scenarioDetail) {
+    if (isRerunFlow) {
+      return <LoadingScreen phase="loading_scenario_detail" onCancel={onCancelReplayLoading ?? handleBack} />;
+    }
     return (
       <div style={{ textAlign: 'center', padding: '3rem' }}>
         <Spinner size="xl" />

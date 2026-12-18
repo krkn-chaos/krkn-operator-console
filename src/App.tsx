@@ -1,6 +1,6 @@
 import { Page, PageSection, Masthead, MastheadMain, MastheadBrand, MastheadToggle, MastheadContent, Alert, AlertActionCloseButton, AlertGroup, Button, Modal, ModalVariant, Spinner } from '@patternfly/react-core';
 import { BarsIcon } from '@patternfly/react-icons';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAppContext } from './context/AppContext';
 import { useAuth } from './context/AuthContext';
@@ -31,12 +31,17 @@ import { loadGraphRunReplay } from './utils/graphRunReplay';
 const KRKN_AI_STATUS_RETRY_BASE_MS = 10_000;
 const KRKN_AI_STATUS_MAX_RETRIES = 3;
 
+function releaseReplayTarget(uuid: string) {
+  void operatorApi.deleteTargetRequest(uuid).catch(() => {});
+}
+
 function App() {
   const { state, dispatch } = useAppContext();
   const { state: authState, logout } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { showSuccess, showError } = useNotifications();
+  const replayRequest = useRef<{ uuid?: string } | null>(null);
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
   const [isSidebarPinned, setIsSidebarPinned] = useState(false);
@@ -138,6 +143,11 @@ function App() {
   };
 
   const handleWorkflowCancel = () => {
+    const uuid = replayRequest.current?.uuid;
+    replayRequest.current = null;
+    if (state.isRerunFlow && uuid) {
+      releaseReplayTarget(uuid);
+    }
     dispatch({ type: 'CANCEL_WORKFLOW' });
   };
 
@@ -250,24 +260,37 @@ function App() {
     run: Pick<ScenarioRunState, 'scenarioName' | 'registryName' | 'resiliencyScoreEnabled' | 'resiliencyScoreBaseline'>,
     loadConfig: () => Promise<JobConfigResponse>,
   ) => {
+    const request: { uuid?: string } = {};
+    replayRequest.current = request;
     let config: JobConfigResponse;
     try {
       config = await loadConfig();
     } catch (error) {
+      if (replayRequest.current !== request) return;
+      replayRequest.current = null;
       showError('Replay unavailable', error instanceof Error ? error.message : 'Unable to authorize replay');
       return;
     }
+    if (replayRequest.current !== request) return;
 
     dispatch({ type: 'INIT_START' });
     try {
       dispatch({ type: 'RERUN_SCENARIO', payload: buildRerunIntent(config, run) });
 
-      const response = await operatorApi.createTargetRequest();
+      // Keep the POST alive so cancellation can still release a created target.
+      const { uuid } = await operatorApi.createTargetRequest();
+      if (replayRequest.current !== request) {
+        releaseReplayTarget(uuid);
+        return;
+      }
+      request.uuid = uuid;
       dispatch({
         type: 'INIT_SUCCESS',
-        payload: { uuid: response.uuid },
+        payload: { uuid },
       });
     } catch (error) {
+      if (replayRequest.current !== request) return;
+      replayRequest.current = null;
       dispatch({
         type: 'INIT_ERROR',
         payload: {
@@ -281,10 +304,16 @@ function App() {
   const renderContent = () => {
     switch (state.phase) {
       case 'initializing':
-        return <LoadingScreen phase="initializing" />;
+        return <LoadingScreen phase="initializing" onCancel={state.isRerunFlow ? handleWorkflowCancel : undefined} />;
 
       case 'polling':
-        return <LoadingScreen phase="polling" pollAttempts={state.pollAttempts} />;
+        return (
+          <LoadingScreen
+            phase="polling"
+            pollAttempts={state.pollAttempts}
+            onCancel={state.isRerunFlow ? handleWorkflowCancel : undefined}
+          />
+        );
 
       case 'jobs_list': {
         return (
@@ -448,6 +477,7 @@ function App() {
               <ScenarioDetail
                 scenarioName={state.selectedScenario}
                 registryConfig={state.registryConfig}
+                onCancelReplayLoading={handleWorkflowCancel}
               />
             )}
           </PageSection>

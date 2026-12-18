@@ -787,6 +787,26 @@ describe('ScenarioDetail', () => {
       expect(screen.getByText('Loading scenario details...')).toBeInTheDocument();
     });
 
+    it('lets a replay return to Jobs while its scenario details are loading', async () => {
+      let completeDetail!: (detail: ScenarioDetailType) => void;
+      vi.mocked(operatorApi.getScenarioDetail).mockReturnValueOnce(
+        new Promise(resolve => { completeDetail = resolve; }),
+      );
+      const { unmount } = renderWithContext({
+        phase: 'loading_scenario_detail',
+        scenarioDetail: null,
+        isRerunFlow: true,
+      });
+
+      await userEvent.click(screen.getByRole('button', { name: 'Back to Job List' }));
+      expect(mockDispatch).toHaveBeenCalledWith({ type: 'GO_BACK' });
+      unmount();
+      await act(async () => { completeDetail(mockScenarioDetail); });
+      expect(mockDispatch).not.toHaveBeenCalledWith(expect.objectContaining({
+        type: 'SCENARIO_DETAIL_SUCCESS',
+      }));
+    });
+
     it('should fetch scenario detail on mount', async () => {
       vi.mocked(operatorApi.getScenarioDetail).mockResolvedValueOnce(mockScenarioDetail);
 

@@ -31,6 +31,22 @@ function renderSelector(selectedClusters: SelectedCluster[] = []) {
 }
 
 describe('ClusterMultiSelector cluster health', () => {
+  it('lets a user return to Jobs while clusters are still loading', () => {
+    const onCancel = vi.fn();
+    render(
+      <ClusterMultiSelector
+        clusters={null}
+        selectedClusters={[]}
+        onToggle={vi.fn()}
+        onProceed={vi.fn()}
+        onCancel={onCancel}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Job List' }));
+    expect(onCancel).toHaveBeenCalledOnce();
+  });
+
   it('disables unhealthy and offline clusters while keeping healthy and unknown clusters selectable', () => {
     renderSelector();
 
