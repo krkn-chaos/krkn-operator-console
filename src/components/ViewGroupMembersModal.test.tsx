@@ -3,10 +3,12 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ViewGroupMembersModal } from './ViewGroupMembersModal';
 import { groupsApi } from '../services/groupsApi';
-import type { GroupMemberDetails } from '../types/api';
+import { mcpClientsApi } from '../services/mcpClientsApi';
+import type { GroupMemberDetails, ListMCPClientsResponse } from '../types/api';
 
 // Mock the services and hooks
 vi.mock('../services/groupsApi');
+vi.mock('../services/mcpClientsApi');
 vi.mock('../hooks', () => ({
   useNotifications: () => ({
     showSuccess: vi.fn(),
@@ -36,8 +38,16 @@ describe('ViewGroupMembersModal', () => {
     onClose: vi.fn(),
   };
 
+  const mockMCPClientsResponse = (mcpClients: ListMCPClientsResponse['mcpClients']): ListMCPClientsResponse => ({
+    mcpClients,
+    total: mcpClients.length,
+    mcpEnabled: true,
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
+    // Default: no MCP clients anywhere
+    vi.mocked(mcpClientsApi.listMCPClients).mockResolvedValue(mockMCPClientsResponse([]));
   });
 
   it('should display loading spinner initially', () => {
@@ -164,6 +174,77 @@ describe('ViewGroupMembersModal', () => {
     await waitFor(() => {
       expect(screen.getByText(/Add Members to test-group/i)).toBeInTheDocument();
     });
+  });
+
+  it('should show MCP client members in a read-only section', async () => {
+    vi.mocked(groupsApi.listGroupMembers).mockResolvedValue(mockMembers);
+    vi.mocked(mcpClientsApi.listMCPClients).mockResolvedValue(
+      mockMCPClientsResponse([
+        {
+          name: 'ci-runner',
+          description: 'CI pipeline MCP client',
+          disabled: false,
+          groups: ['test-group', 'other-group'],
+          tokenId: 'token-1',
+          createdAt: '2026-01-01T00:00:00Z',
+        },
+        {
+          name: 'disabled-bot',
+          description: 'Retired MCP client',
+          disabled: true,
+          groups: ['test-group'],
+          tokenId: '',
+          createdAt: '2026-01-02T00:00:00Z',
+        },
+        {
+          name: 'other-mcp-client',
+          description: 'Member of another group',
+          disabled: false,
+          groups: ['other-group'],
+          tokenId: 'token-3',
+          createdAt: '2026-01-03T00:00:00Z',
+        },
+      ])
+    );
+
+    render(<ViewGroupMembersModal {...defaultProps} />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Krkn MCP clients (2)')).toBeInTheDocument();
+    });
+
+    // Both MCP clients in this group are shown with their status
+    expect(screen.getByText('ci-runner')).toBeInTheDocument();
+    expect(screen.getByText('disabled-bot')).toBeInTheDocument();
+    expect(screen.getByText('Disabled')).toBeInTheDocument();
+    expect(screen.getByText('Enabled')).toBeInTheDocument();
+
+    // MCP clients from other groups are not shown
+    expect(screen.queryByText('other-mcp-client')).not.toBeInTheDocument();
+
+    // Read-only: management note is displayed
+    expect(
+      screen.getByText(/Manage Krkn MCP client membership in Settings → Krkn MCP/i)
+    ).toBeInTheDocument();
+
+    // No remove buttons next to MCP client entries (only the two human members have them)
+    expect(screen.getAllByRole('button', { name: /Remove/i }).length).toBe(2);
+  });
+
+  it('should hide the MCP clients section when the MCP clients API returns 404 (old operator)', async () => {
+    vi.mocked(groupsApi.listGroupMembers).mockResolvedValue(mockMembers);
+    const notFound = new Error('Not Found') as Error & { status: number };
+    notFound.status = 404;
+    vi.mocked(mcpClientsApi.listMCPClients).mockRejectedValue(notFound);
+
+    render(<ViewGroupMembersModal {...defaultProps} />);
+
+    await waitFor(() => {
+      expect(screen.getByText('John Doe')).toBeInTheDocument();
+    });
+
+    expect(screen.queryByText(/Krkn MCP clients/i)).not.toBeInTheDocument();
+    expect(mcpClientsApi.listMCPClients).toHaveBeenCalledTimes(1);
   });
 
   it('should call onClose when Close button is clicked', async () => {
