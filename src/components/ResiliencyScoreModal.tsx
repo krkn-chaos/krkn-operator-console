@@ -5,7 +5,10 @@
  * - Set baseline score (required, float >= 0)
  * - Select file mode: same for all nodes or per-node
  * - Select alerts file(s) from available files
- * - Override mount path (default: /etc/krkn/alerts.yaml)
+ *
+ * The alerts file mounts at the scenario's ALERTS_PATH location automatically;
+ * the mount path is not editable, matching how other managed files are mounted
+ * from their schema path.
  */
 
 import React, { useState, useEffect } from 'react';
@@ -45,7 +48,6 @@ export function ResiliencyScoreModal({
   onConfirm,
 }: ResiliencyScoreModalProps) {
   const [baseline, setBaseline] = useState<string>('');
-  const [mountPath, setMountPath] = useState<string>('/etc/krkn/alerts.yaml');
   const [fileMode, setFileMode] = useState<'same' | 'per-node'>('same');
 
   // File selection state
@@ -60,7 +62,6 @@ export function ResiliencyScoreModal({
 
   // Validation
   const [baselineError, setBaselineError] = useState<string>('');
-  const [mountPathError, setMountPathError] = useState<string>('');
 
   // Load available files on mount
   useEffect(() => {
@@ -86,12 +87,10 @@ export function ResiliencyScoreModal({
   useEffect(() => {
     if (!isOpen) {
       setBaseline('');
-      setMountPath('/etc/krkn/alerts.yaml');
       setFileMode('same');
       setSelectedFileId('');
       setPerNodeFileIds({});
       setBaselineError('');
-      setMountPathError('');
     }
   }, [isOpen]);
 
@@ -113,40 +112,18 @@ export function ResiliencyScoreModal({
     return true;
   };
 
-  const validateMountPath = (value: string): boolean => {
-    if (!value.trim()) {
-      setMountPathError('Mount path is required');
-      return false;
-    }
-    if (!value.startsWith('/')) {
-      setMountPathError('Must be an absolute path (start with /)');
-      return false;
-    }
-    setMountPathError('');
-    return true;
-  };
-
   const handleBaselineChange = (_event: React.FormEvent<HTMLInputElement>, value: string) => {
     setBaseline(value);
     validateBaseline(value);
   };
 
-  const handleMountPathChange = (_event: React.FormEvent<HTMLInputElement>, value: string) => {
-    setMountPath(value);
-    validateMountPath(value);
-  };
-
   const handleConfirm = () => {
-    const baselineValid = validateBaseline(baseline);
-    const mountPathValid = validateMountPath(mountPath);
-
-    if (!baselineValid || !mountPathValid) {
+    if (!validateBaseline(baseline)) {
       return;
     }
 
     const config: ResiliencyScoreConfig = {
       baseline: parseFloat(baseline),
-      mountPath: mountPath.trim(),
     };
 
     if (fileMode === 'same') {
@@ -199,7 +176,8 @@ export function ResiliencyScoreModal({
           title="Resiliency Score Calculation"
           style={{ marginBottom: '1rem' }}
         >
-          Configure baseline score and alerts file for resiliency calculation during this GraphRun.
+          Configure the baseline score and select the alerts file for resiliency calculation during this GraphRun.
+          The file is mounted automatically at the scenario&apos;s <code>ALERTS_PATH</code> location on every node.
         </Alert>
 
         <FormGroup label="Baseline Score" isRequired>
@@ -225,33 +203,6 @@ export function ResiliencyScoreModal({
               <HelperText>
                 <HelperTextItem>
                   Reference score value for comparison (must be &gt;= 0)
-                </HelperTextItem>
-              </HelperText>
-            </FormHelperText>
-          )}
-        </FormGroup>
-
-        <FormGroup label="Mount Path" isRequired>
-          <TextInput
-            value={mountPath}
-            onChange={handleMountPathChange}
-            validated={mountPathError ? 'error' : 'success'}
-            aria-label="Mount path"
-            placeholder="/etc/krkn/alerts.yaml"
-          />
-          {mountPathError ? (
-            <FormHelperText>
-              <HelperText>
-                <HelperTextItem variant="error" icon={<ExclamationCircleIcon />}>
-                  {mountPathError}
-                </HelperTextItem>
-              </HelperText>
-            </FormHelperText>
-          ) : (
-            <FormHelperText>
-              <HelperText>
-                <HelperTextItem>
-                   Path where alerts file will be mounted in container
                 </HelperTextItem>
               </HelperText>
             </FormHelperText>

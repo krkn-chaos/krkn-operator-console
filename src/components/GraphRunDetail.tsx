@@ -41,7 +41,7 @@ import {
 import type { GraphRunDetail, NodeStatus, ClusterResiliencyScore, GraphClusterScore } from '../types/api';
 import { graphRunsApi } from '../services';
 import { ScenarioRunDetailModal } from './ScenarioRunDetailModal';
-import { getScoreColor, getScoreLevel, formatScore, SCORE_CALCULATING } from '../utils/resiliency';
+import { getScoreColor, getScoreLevel, formatScore, SCORE_CALCULATING, DEFAULT_RESILIENCY_MOUNT_PATH } from '../utils/resiliency';
 import { buildStudioExport } from './Studio/studioImport';
 import { downloadJson } from '../utils/downloadJson';
 
@@ -751,7 +751,7 @@ export function GraphRunDetail({ graphRunName }: GraphRunDetailProps) {
       const resiliency = graphRunDetail.spec.resiliencyScoreEnabled
         ? {
             baseline: graphRunDetail.spec.resiliencyScoreBaseline ?? 0,
-            mountPath: graphRunDetail.spec.resiliencyMountPath ?? '/etc/krkn/alerts.yaml',
+            mountPath: graphRunDetail.spec.resiliencyMountPath ?? DEFAULT_RESILIENCY_MOUNT_PATH,
           }
         : undefined;
       const payload = buildStudioExport(graphRunDetail.spec.graph, { graphRunName }, resiliency);

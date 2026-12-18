@@ -1,6 +1,7 @@
 import { cloudCredentialsApi, graphRunsApi, operatorApi } from '../services';
 import type { StudioWorkflow } from '../types/api';
 import { TRIGGER_IMAGE } from './krknImages';
+import { DEFAULT_RESILIENCY_MOUNT_PATH } from './resiliency';
 
 export interface GraphRunReplayPayload {
   workflow: StudioWorkflow;
@@ -74,7 +75,7 @@ export async function loadGraphRunReplay(graphRunName: string): Promise<GraphRun
     resiliencyScoreConfig: graphRunDetail.spec.resiliencyScoreEnabled
       ? {
           baseline: graphRunDetail.spec.resiliencyScoreBaseline ?? 0,
-          mountPath: graphRunDetail.spec.resiliencyMountPath ?? '/etc/krkn/alerts.yaml',
+          mountPath: graphRunDetail.spec.resiliencyMountPath ?? DEFAULT_RESILIENCY_MOUNT_PATH,
         }
       : undefined,
     ...(config.cloudCredentialRef && availableCredentials.some(credential => credential.name === config.cloudCredentialRef)

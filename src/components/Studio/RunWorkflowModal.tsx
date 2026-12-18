@@ -20,7 +20,7 @@
  * `targetFetchState` must be `ready` with a target request UUID before submit.
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   Modal,
   ModalVariant,
@@ -38,10 +38,16 @@ import { ClusterMultiSelector } from '../ClusterMultiSelector';
 import { ResiliencyScoreModal } from '../ResiliencyScoreModal';
 import { graphRunsApi, operatorApi } from '../../services';
 import { useNotifications } from '../../hooks';
-import type { SelectedCluster, CreateGraphRunRequest, Cluster, ResiliencyScoreConfig } from '../../types/api';
+import type {
+  SelectedCluster,
+  CreateGraphRunRequest,
+  Cluster,
+  ResiliencyScoreConfig,
+} from '../../types/api';
 import { useStudioContext } from './StudioContext';
 import { clearAutosave } from './studioAutosave';
 import { useSignatureVerification } from '../../hooks/useSignatureVerification';
+import { resolveAlertsMountPath } from '../../utils/resiliencyAlertsMountPath';
 
 interface RunWorkflowModalProps {
   isOpen: boolean;
@@ -73,6 +79,9 @@ export function RunWorkflowModal({
   const { enabled: signatureVerificationEnabled, error: signatureVerificationError, isLoading: signatureVerificationLoading } = useSignatureVerification();
   const [selectedClusters, setSelectedClusters] = useState<SelectedCluster[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Guards the async submission window. setIsSubmitting only re-renders after
+  // the handler yields, so a ref is what actually blocks a second click.
+  const submitInFlightRef = useRef(false);
   const [enableResiliencyScore, setEnableResiliencyScore] = useState(false);
   const [showResiliencyModal, setShowResiliencyModal] = useState(false);
   const [resiliencyConfig, setResiliencyConfig] = useState<ResiliencyScoreConfig | null>(null);
@@ -133,6 +142,7 @@ export function RunWorkflowModal({
       showError('Missing target request', 'Target request ID is not available');
       return;
     }
+    const targetRequestId = targetFetchState.uuid;
 
     if (selectedClusters.length === 0) {
       showError('No clusters selected', 'Please select at least one cluster');
@@ -152,6 +162,23 @@ export function RunWorkflowModal({
       return;
     }
 
+    // Claim the submission slot before the first await. Resolving the resiliency
+    // alerts mount path performs network requests, and the Run button stays
+    // enabled until isSubmitting re-renders; without this guard a second click
+    // during that window starts a concurrent submit and creates a duplicate
+    // GraphRun. The flag is reset in finally, which covers every early return.
+    if (submitInFlightRef.current) return;
+    submitInFlightRef.current = true;
+    setIsSubmitting(true);
+    try {
+      await submitGraphRun(configToUse, targetRequestId);
+    } finally {
+      submitInFlightRef.current = false;
+      setIsSubmitting(false);
+    }
+  };
+
+  const submitGraphRun = async (configToUse: ResiliencyScoreConfig | null, targetRequestId: string) => {
     // Export workflow
     const exportResult = exportWorkflow();
     if ('error' in exportResult) {
@@ -193,7 +220,20 @@ export function RunWorkflowModal({
       showError('Cannot run workflow', `Rollback requires a workspace for node ${missingWorkspaceNode[0]}.`);
       return;
     }
+    // Resolve where the alerts file must be mounted before mutating the graph.
+    // The workflow-level alerts path supersedes per-node ALERTS_PATH selections.
+    let resiliencyMountPath: string | null = null;
     if (configToUse) {
+      const resolution = await resolveAlertsMountPath(workflow.nodes);
+      if ('error' in resolution) {
+        showError('Cannot run workflow', resolution.error);
+        return;
+      }
+      resiliencyMountPath = resolution.mountPath;
+    }
+
+    if (configToUse && resiliencyMountPath) {
+      const mountPath = resiliencyMountPath;
       Object.keys(graph).forEach((nodeId) => {
         const node = graph[nodeId];
 
@@ -213,7 +253,7 @@ export function RunWorkflowModal({
             ...node,
             volumes: {
               ...(node.volumes || {}),
-              [fileId]: configToUse.mountPath,
+              [fileId]: mountPath,
             },
           };
         }
@@ -228,22 +268,20 @@ export function RunWorkflowModal({
 
     const request: CreateGraphRunRequest = {
       graph,
-      targetRequestId: targetFetchState.uuid,
+      targetRequestId,
       targetClusters,
       cloudCredentialRef: workflow.cloudCredentialRef,
       maxRetries,
       categories,
     };
 
-    setIsSubmitting(true);
-
     try {
       // Build headers for resiliency score
       const headers: Record<string, string> = {};
-      if (configToUse) {
+      if (configToUse && resiliencyMountPath) {
         headers['X-Resiliency-Score'] = 'true';
         headers['X-Resiliency-Baseline'] = configToUse.baseline.toString();
-        headers['X-Resiliency-Mount-Path'] = configToUse.mountPath;
+        headers['X-Resiliency-Mount-Path'] = resiliencyMountPath;
       }
 
       const graphRun = await graphRunsApi.createGraphRun(request, headers);
@@ -254,8 +292,6 @@ export function RunWorkflowModal({
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to create GraphRun';
       showError('Failed to run workflow', errorMessage);
-    } finally {
-      setIsSubmitting(false);
     }
   };
 
@@ -396,7 +432,7 @@ export function RunWorkflowModal({
                 variant="info"
                 isInline
                 isPlain
-                title={`Baseline: ${resiliencyConfig.baseline}, Mount: ${resiliencyConfig.mountPath}`}
+                title={`Baseline: ${resiliencyConfig.baseline}. The alerts file mounts at the scenario's ALERTS_PATH location.`}
                 style={{ marginTop: '0.5rem' }}
               />
             )}
