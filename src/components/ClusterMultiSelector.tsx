@@ -119,6 +119,7 @@ export function ClusterMultiSelector({
         <EmptyStateBody>
           Fetching available target clusters from operators. This may take a few moments.
         </EmptyStateBody>
+        <Button variant="secondary" onClick={onCancel}>Back to Job List</Button>
       </EmptyState>
     );
   }
